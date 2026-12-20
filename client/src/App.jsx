@@ -268,6 +268,10 @@ export default function App() {
             <BriefEditor
               analysis={analysis}
               onUpdateSummary={handleUpdateSummary}
+              onUpdateRequirement={handleUpdateRequirement}
+              onUpdateQuestion={handleUpdateQuestion}
+              onToggleDeliverable={handleToggleDeliverable}
+              onUpdateDeliverableTitle={handleUpdateDeliverableTitle}
             />
           </div>
         )}

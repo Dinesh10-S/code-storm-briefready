@@ -9,6 +9,7 @@ export default function DeliverablesChecklist({
   const [editingId, setEditingId] = useState(null);
   const items = Array.isArray(deliverables) ? deliverables : [];
   const completedCount = items.filter((item) => item.done).length;
+  const remainingCount = items.length - completedCount;
   const progressPercent = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
 
   return (
@@ -34,9 +35,14 @@ export default function DeliverablesChecklist({
           </div>
         </div>
 
-        <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold tabular-nums text-teal-800">
-          {completedCount} of {items.length} done
-        </span>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
+          <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-teal-800">
+            {completedCount} completed
+          </span>
+          <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-slate-700">
+            {remainingCount} remaining
+          </span>
+        </div>
       </div>
 
       {items.length > 0 && (
@@ -54,9 +60,12 @@ export default function DeliverablesChecklist({
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <p className="mt-1 text-right text-[11px] font-medium tabular-nums text-slate-500">
-            {progressPercent}% complete
-          </p>
+          <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium tabular-nums text-slate-500">
+            <span>
+              {completedCount} of {items.length} done
+            </span>
+            <span>{progressPercent}% complete</span>
+          </div>
         </div>
       )}
 

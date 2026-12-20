@@ -19,6 +19,9 @@ export function formatBriefForCopy(brief) {
   const unclear = requirements.filter((r) => r.status === 'UNCLEAR');
   const missing = requirements.filter((r) => r.status === 'MISSING');
   const completedCount = deliverables.filter((d) => d.done).length;
+  const remainingCount = deliverables.length - completedCount;
+  const completionPercent =
+    deliverables.length > 0 ? Math.round((completedCount / deliverables.length) * 100) : 0;
 
   lines.push('# PROJECT BRIEF — BriefReady');
   lines.push('');
@@ -78,14 +81,17 @@ export function formatBriefForCopy(brief) {
   }
   lines.push('');
 
-  lines.push(`## Deliverables Checklist (${completedCount}/${deliverables.length} completed)`);
+  lines.push(
+    `## Deliverables Checklist (${completedCount} completed, ${remainingCount} pending — ${completionPercent}%)`
+  );
   if (deliverables.length === 0) {
     lines.push('- None');
   } else {
     deliverables.forEach((d) => {
       const marker = d.done ? '[x]' : '[ ]';
+      const statusLabel = d.done ? 'Completed' : 'Pending';
       const title = d.title?.trim() || 'Untitled deliverable';
-      lines.push(`- ${marker} [${d.id}] ${title}`);
+      lines.push(`- ${marker} [${d.id}] ${title} — ${statusLabel}`);
     });
   }
 
@@ -95,26 +101,44 @@ export function formatBriefForCopy(brief) {
 /**
  * Copy text using the Clipboard API with a reliable textarea fallback.
  */
-export async function copyTextToClipboard(text) {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return true;
+export async function copyTextToClipboard(text, { clipboard, doc } = {}) {
+  const activeClipboard =
+    clipboard !== undefined
+      ? clipboard
+      : typeof navigator !== 'undefined'
+        ? navigator.clipboard
+        : undefined;
+  const activeDoc =
+    doc !== undefined ? doc : typeof document !== 'undefined' ? document : undefined;
+
+  let clipboardError = null;
+  if (activeClipboard?.writeText) {
+    try {
+      await activeClipboard.writeText(text);
+      return true;
+    } catch (err) {
+      clipboardError = err;
+    }
   }
 
-  if (typeof document !== 'undefined') {
-    const textarea = document.createElement('textarea');
+  if (activeDoc?.createElement && activeDoc?.body) {
+    const textarea = activeDoc.createElement('textarea');
     textarea.value = text;
     textarea.setAttribute('readonly', '');
     textarea.style.position = 'fixed';
     textarea.style.top = '-9999px';
     textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
+    activeDoc.body.appendChild(textarea);
     textarea.focus();
     textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
+    const ok = activeDoc.execCommand('copy');
+    activeDoc.body.removeChild(textarea);
     if (ok) return true;
   }
 
-  throw new Error('Clipboard access is unavailable in this browser context.');
+  throw new Error(
+    clipboardError?.message
+      ? `Clipboard copy failed (${clipboardError.message}). Please copy the brief manually from the Preview tab.`
+      : 'Clipboard access is unavailable in this browser context. Please copy the brief manually from the Preview tab.'
+  );
 }

@@ -6,7 +6,7 @@ import {
   getApiBaseUrl,
   ApiError,
 } from './api.js';
-import { formatBriefForCopy } from '../utils/briefFormatter.js';
+import { formatBriefForCopy, copyTextToClipboard } from '../utils/briefFormatter.js';
 
 function mockJsonResponse(body, { status = 200, statusText = 'OK' } = {}) {
   return {
@@ -245,7 +245,7 @@ test('7. Empty requirement, question, and deliverable arrays succeed cleanly', a
   assert.match(formatted, /Unclear Requirements \(0\)/);
   assert.match(formatted, /Missing Requirements \(0\)/);
   assert.match(formatted, /Client Clarification Questions \(0\)/);
-  assert.match(formatted, /Deliverables Checklist \(0\/0 completed\)/);
+  assert.match(formatted, /Deliverables Checklist \(0 completed, 0 pending — 0%\)/);
 });
 
 test('8 & 9. formatBriefForCopy preserves edited fields, original evidence, and checklist states', () => {
@@ -285,18 +285,78 @@ test('8 & 9. formatBriefForCopy preserves edited fields, original evidence, and 
     deliverables: [
       { id: 'D1', title: 'Edited Deliverable One', done: true },
       { id: 'D2', title: 'Deliverable Two', done: false },
+      { id: 'D3', title: 'Deliverable Three', done: false },
     ],
   };
 
   const text = formatBriefForCopy(editedBrief);
 
+  assert.match(text, /# PROJECT BRIEF — BriefReady/);
   assert.match(text, /Edited project summary for kickoff\./);
   assert.match(text, /Raw original request quote stays intact\./);
   assert.match(text, /\[R1\] Edited Confirmed Title/);
   assert.match(text, /Original Evidence: "exact original quote"/);
   assert.match(text, /Explanation: Edited explanation\./);
   assert.match(text, /\[Q1\] Edited question for client\? \(Related: R2\)/);
-  assert.match(text, /\[x\] \[D1\] Edited Deliverable One/);
-  assert.match(text, /\[ \] \[D2\] Deliverable Two/);
-  assert.match(text, /1\/2 completed/);
+  assert.match(text, /\[x\] \[D1\] Edited Deliverable One — Completed/);
+  assert.match(text, /\[ \] \[D2\] Deliverable Two — Pending/);
+  assert.match(text, /\[ \] \[D3\] Deliverable Three — Pending/);
+  assert.match(text, /1 completed, 2 pending — 33%/);
+});
+
+test('10. copyTextToClipboard writes via navigator.clipboard, falls back on reject, and throws cleanly when unavailable', async () => {
+  let written = '';
+  const ok = await copyTextToClipboard('Brief content', {
+    clipboard: {
+      async writeText(val) {
+        written = val;
+      },
+    },
+    doc: null,
+  });
+  assert.equal(ok, true);
+  assert.equal(written, 'Brief content');
+
+  let execCopied = false;
+  const fallbackOk = await copyTextToClipboard('Fallback content', {
+    clipboard: {
+      async writeText() {
+        throw new Error('Permission denied');
+      },
+    },
+    doc: {
+      createElement() {
+        return {
+          value: '',
+          style: {},
+          setAttribute() {},
+          focus() {},
+          select() {},
+        };
+      },
+      body: {
+        appendChild() {},
+        removeChild() {},
+      },
+      execCommand(cmd) {
+        execCopied = cmd === 'copy';
+        return true;
+      },
+    },
+  });
+  assert.equal(fallbackOk, true);
+  assert.equal(execCopied, true);
+
+  await assert.rejects(
+    () =>
+      copyTextToClipboard('Fail content', {
+        clipboard: {
+          async writeText() {
+            throw new Error('Clipboard blocked');
+          },
+        },
+        doc: null,
+      }),
+    /Clipboard copy failed \(Clipboard blocked\)/
+  );
 });
