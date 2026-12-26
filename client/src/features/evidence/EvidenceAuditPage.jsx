@@ -7,9 +7,12 @@ import {
   CheckCircle2,
   HelpCircle,
   Sparkles,
+  ArrowRight,
+  GitCommitHorizontal,
 } from 'lucide-react';
 import Card from '../../components/ui/Card.jsx';
 import Badge from '../../components/ui/Badge.jsx';
+import Button from '../../components/ui/Button.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import { splitTextByEvidence } from '../../utils/evidenceHelpers';
 import { STATUS_META } from '../../utils/statusConfig';
@@ -21,9 +24,13 @@ const STATUS_ICONS = {
   MISSING: AlertTriangle,
 };
 
-export default function EvidenceAuditPage({ analysis, onNavigate }) {
+export default function EvidenceAuditPage({ analysis, localDrafts, onNavigate }) {
   const requirements = useMemo(
     () => (Array.isArray(analysis?.requirements) ? analysis.requirements : []),
+    [analysis]
+  );
+  const questions = useMemo(
+    () => (Array.isArray(analysis?.clientQuestions) ? analysis.clientQuestions : []),
     [analysis]
   );
 
@@ -77,10 +84,21 @@ export default function EvidenceAuditPage({ analysis, onNavigate }) {
             </p>
           </div>
         </div>
-        <Badge tone="indigo">
-          <Lock className="h-3 w-3" aria-hidden="true" />
-          Source Locked
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="indigo">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            Source Locked
+          </Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onNavigate(ROUTES.DECISIONS)}
+          >
+            <GitCommitHorizontal className="h-3.5 w-3.5 text-[#7C3AED]" aria-hidden="true" />
+            Decision Trail
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
       {requirements.length === 0 ? (
@@ -168,6 +186,12 @@ export default function EvidenceAuditPage({ analysis, onNavigate }) {
 
               const unsupportedWarning =
                 !hasEvidence || !exactSubstringMatch;
+              const linkedQs = questions.filter(
+                (q) =>
+                  Array.isArray(q.relatedRequirementIds) &&
+                  q.relatedRequirementIds.includes(req.id)
+              );
+              const ledgerDecision = localDrafts?.decisionLedger?.[req.id]?.decision;
 
               return (
                 <button
@@ -239,6 +263,20 @@ export default function EvidenceAuditPage({ analysis, onNavigate }) {
                         No source quote supports this requirement.
                       </p>
                     )}
+                  </div>
+
+                  {/* Compact Evidence-to-Decision Trail strip */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
+                    <span>
+                      Questions: <strong className="text-[#111827]">{linkedQs.length}</strong>
+                    </span>
+                    <span>·</span>
+                    <span>
+                      Decision:{' '}
+                      <strong className="text-[#4F46E5]">
+                        {ledgerDecision ? ledgerDecision.replace(/_/g, ' ') : 'Pending'}
+                      </strong>
+                    </span>
                   </div>
                 </button>
               );

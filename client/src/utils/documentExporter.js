@@ -19,7 +19,10 @@ export function slugifyFilename(name) {
   return cleaned || 'briefready-project-brief';
 }
 
-export function buildBriefDocumentData(analysis, { projectName = '', projectType = '' } = {}) {
+export function buildBriefDocumentData(
+  analysis,
+  { projectName = '', projectType = '', localDrafts = null, includeLocalAppendix = false } = {}
+) {
   if (!analysis || typeof analysis !== 'object') {
     throw new Error('Cannot export document without an active project brief.');
   }
@@ -43,6 +46,30 @@ export function buildBriefDocumentData(analysis, { projectName = '', projectType
       ? projectName.trim()
       : 'BriefReady Project Brief';
 
+  const localAcceptanceDrafts = [];
+  if (includeLocalAppendix && localDrafts?.acceptanceDrafts) {
+    Object.entries(localDrafts.acceptanceDrafts).forEach(([reqId, list]) => {
+      if (Array.isArray(list)) {
+        list.forEach((ac) => {
+          if (ac?.text?.trim()) {
+            localAcceptanceDrafts.push(`[${reqId}] ${ac.text.trim()}`);
+          }
+        });
+      }
+    });
+  }
+
+  const localDecisions = [];
+  if (includeLocalAppendix && localDrafts?.decisionLedger) {
+    Object.entries(localDrafts.decisionLedger).forEach(([reqId, entry]) => {
+      if (entry?.decision) {
+        localDecisions.push(
+          `[${reqId}] ${entry.decision.replace(/_/g, ' ')}${entry.rationale ? ` - ${entry.rationale}` : ''}`
+        );
+      }
+    });
+  }
+
   return {
     title,
     projectType: typeof projectType === 'string' ? projectType.trim() : '',
@@ -58,6 +85,8 @@ export function buildBriefDocumentData(analysis, { projectName = '', projectType
     remainingCount,
     assumptions,
     acceptanceCriteria,
+    localAcceptanceDrafts,
+    localDecisions,
   };
 }
 
@@ -205,6 +234,20 @@ export function generatePdfBytes(analysis, options = {}) {
     }
   }
 
+  if (data.localDecisions.length > 0) {
+    writeSectionTitle(`Local Decision Ledger Drafts (${data.localDecisions.length})`);
+    for (const item of data.localDecisions) {
+      writeWrapped(`- ${item}`, { fontSize: 9.5 });
+    }
+  }
+
+  if (data.localAcceptanceDrafts.length > 0) {
+    writeSectionTitle(`Local Acceptance Criteria Drafts (${data.localAcceptanceDrafts.length})`);
+    for (const item of data.localAcceptanceDrafts) {
+      writeWrapped(`- ${item}`, { fontSize: 9.5 });
+    }
+  }
+
   const arrayBuffer = doc.output('arraybuffer');
   const bytes = new Uint8Array(arrayBuffer);
   const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -312,6 +355,20 @@ export async function generateDocxBytes(analysis, options = {}) {
     for (const item of data.acceptanceCriteria) {
       const label = typeof item === 'string' ? item : item.criterion || JSON.stringify(item);
       children.push(body(`• ${label}`));
+    }
+  }
+
+  if (data.localDecisions.length > 0) {
+    children.push(heading(`Local Decision Ledger Drafts (${data.localDecisions.length})`));
+    for (const item of data.localDecisions) {
+      children.push(body(`• ${item}`));
+    }
+  }
+
+  if (data.localAcceptanceDrafts.length > 0) {
+    children.push(heading(`Local Acceptance Criteria Drafts (${data.localAcceptanceDrafts.length})`));
+    for (const item of data.localAcceptanceDrafts) {
+      children.push(body(`• ${item}`));
     }
   }
 

@@ -17,6 +17,13 @@ export const DEFAULT_LOCAL_DRAFTS = {
   reviewNotes: {},
   overallReviewNote: '',
   questionNotes: {},
+  // Additive Phase 2–4 local workspace drafts (never alters existing stored keys)
+  decisionLedger: {},
+  intentEvents: [],
+  acknowledgedRisks: {},
+  acceptanceDrafts: {},
+  testCases: {},
+  baselineSnapshot: null,
 };
 
 function getSafeStorage(overrideStorage) {
@@ -103,6 +110,39 @@ export function normalizeLocalDrafts(raw) {
       !Array.isArray(src.questionNotes)
         ? { ...src.questionNotes }
         : {},
+    decisionLedger:
+      src.decisionLedger &&
+      typeof src.decisionLedger === 'object' &&
+      !Array.isArray(src.decisionLedger)
+        ? { ...src.decisionLedger }
+        : {},
+    intentEvents: Array.isArray(src.intentEvents)
+      ? src.intentEvents.filter((ev) => ev && typeof ev === 'object' && typeof ev.title === 'string')
+      : [],
+    acknowledgedRisks:
+      src.acknowledgedRisks &&
+      typeof src.acknowledgedRisks === 'object' &&
+      !Array.isArray(src.acknowledgedRisks)
+        ? { ...src.acknowledgedRisks }
+        : {},
+    acceptanceDrafts:
+      src.acceptanceDrafts &&
+      typeof src.acceptanceDrafts === 'object' &&
+      !Array.isArray(src.acceptanceDrafts)
+        ? { ...src.acceptanceDrafts }
+        : {},
+    testCases:
+      src.testCases &&
+      typeof src.testCases === 'object' &&
+      !Array.isArray(src.testCases)
+        ? { ...src.testCases }
+        : {},
+    baselineSnapshot:
+      src.baselineSnapshot &&
+      typeof src.baselineSnapshot === 'object' &&
+      !Array.isArray(src.baselineSnapshot)
+        ? src.baselineSnapshot
+        : null,
   };
 }
 

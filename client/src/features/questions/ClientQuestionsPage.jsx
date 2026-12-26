@@ -1,18 +1,49 @@
-import React from 'react';
-import { MessageSquareQuote, Sparkles, Info } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  MessageSquareQuote,
+  Sparkles,
+  Info,
+  Copy,
+  Check,
+  CheckCircle2,
+  Eye,
+} from 'lucide-react';
 import Card from '../../components/ui/Card.jsx';
 import Badge from '../../components/ui/Badge.jsx';
+import Button from '../../components/ui/Button.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import ClientQuestions from '../../components/ClientQuestions.jsx';
+import { copyTextToClipboard, formatClarificationPack } from '../../utils/briefFormatter';
 import { ROUTES } from '../../app/routes';
 
 export default function ClientQuestionsPage({
   analysis,
+  projectName,
   localDrafts,
   onUpdateQuestion,
   onUpdateQuestionNote,
   onNavigate,
 }) {
+  const [packCopied, setPackCopied] = useState(false);
+  const [showPackPreview, setShowPackPreview] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const questionNotes = localDrafts?.questionNotes || {};
+  const clarificationPackText = useMemo(
+    () =>
+      formatClarificationPack(analysis, {
+        projectName,
+        questionNotes,
+      }),
+    [analysis, projectName, questionNotes]
+  );
+
   if (!analysis) {
     return (
       <EmptyState
@@ -29,10 +60,78 @@ export default function ClientQuestionsPage({
   }
 
   const questions = Array.isArray(analysis.clientQuestions) ? analysis.clientQuestions : [];
-  const questionNotes = localDrafts?.questionNotes || {};
+
+  const handleCopyPack = async () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    try {
+      await copyTextToClipboard(clarificationPackText);
+      setPackCopied(true);
+      timerRef.current = setTimeout(() => setPackCopied(false), 3000);
+    } catch {
+      setPackCopied(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
+      {/* Client Clarification Pack Action Bar */}
+      <Card className="border-indigo-200">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="indigo">Client Clarification Pack</Badge>
+              <span className="text-xs text-[#64748B]">
+                Ready-to-send client message with question context &amp; reply placeholders
+              </span>
+            </div>
+            <h2 className="mt-1.5 text-base font-bold text-[#111827]">
+              Prepare Client Clarification Message ({questions.length} questions)
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPackPreview((prev) => !prev)}
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              {showPackPreview ? 'Hide Pack Preview' : 'Preview Pack'}
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleCopyPack}>
+              {packCopied ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copied Clarification Pack!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy Clarification Pack
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {packCopied && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2 text-xs font-medium text-green-900"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" aria-hidden="true" />
+            <span>Client Clarification Pack copied to clipboard.</span>
+          </div>
+        )}
+
+        {showPackPreview && (
+          <pre className="mt-4 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
+            {clarificationPackText}
+          </pre>
+        )}
+      </Card>
+
       {/* Honest Integration Notice */}
       <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 px-4 py-3.5 text-xs text-amber-900 sm:text-sm">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
