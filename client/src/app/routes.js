@@ -7,26 +7,52 @@ export const ROUTES = {
   EVIDENCE: 'evidence',
   QUESTIONS: 'questions',
   DEPENDENCIES: 'dependencies',
+  DECISIONS: 'decisions',
+  SCOPE_INTELLIGENCE: 'scope-intelligence',
   BRIEF: 'brief',
   VERSIONS: 'versions',
   REVIEW: 'review',
+  DEVELOPER_READINESS: 'developer-readiness',
   EXPORT: 'export',
   SETTINGS: 'settings',
 };
 
-export const SIDEBAR_NAV_ITEMS = [
-  { id: ROUTES.OVERVIEW, label: 'Overview', icon: 'LayoutDashboard' },
-  { id: ROUTES.PROJECTS, label: 'Projects', icon: 'FolderKanban' },
-  { id: ROUTES.NEW_ANALYSIS, label: 'New Analysis', icon: 'Sparkles' },
-  { id: ROUTES.REQUIREMENTS, label: 'Requirements', icon: 'ListChecks' },
-  { id: ROUTES.EVIDENCE, label: 'Evidence Audit', icon: 'ShieldCheck' },
-  { id: ROUTES.QUESTIONS, label: 'Questions', icon: 'MessageSquareQuote' },
-  { id: ROUTES.DEPENDENCIES, label: 'Dependencies & Impact', icon: 'GitBranch' },
-  { id: ROUTES.BRIEF, label: 'Project Brief', icon: 'FileText' },
-  { id: ROUTES.VERSIONS, label: 'Version History', icon: 'History' },
-  { id: ROUTES.REVIEW, label: 'Client Review', icon: 'ClipboardCheck' },
-  { id: ROUTES.EXPORT, label: 'Export', icon: 'Download' },
+export const SIDEBAR_NAV_GROUPS = [
+  {
+    id: 'discover',
+    label: 'Discover & Audit',
+    items: [
+      { id: ROUTES.OVERVIEW, label: 'Overview', icon: 'LayoutDashboard' },
+      { id: ROUTES.PROJECTS, label: 'Projects', icon: 'FolderKanban' },
+      { id: ROUTES.NEW_ANALYSIS, label: 'New Analysis', icon: 'Sparkles' },
+      { id: ROUTES.REQUIREMENTS, label: 'Requirements', icon: 'ListChecks' },
+      { id: ROUTES.EVIDENCE, label: 'Evidence Audit', icon: 'ShieldCheck' },
+      { id: ROUTES.QUESTIONS, label: 'Questions', icon: 'MessageSquareQuote' },
+    ],
+  },
+  {
+    id: 'scope',
+    label: 'Scope & Decisions',
+    items: [
+      { id: ROUTES.DEPENDENCIES, label: 'Dependencies & Impact', icon: 'GitBranch' },
+      { id: ROUTES.DECISIONS, label: 'Decision Ledger', icon: 'Scale' },
+      { id: ROUTES.SCOPE_INTELLIGENCE, label: 'Scope Intelligence', icon: 'Radar' },
+    ],
+  },
+  {
+    id: 'brief',
+    label: 'Brief & Handoff',
+    items: [
+      { id: ROUTES.BRIEF, label: 'Project Brief', icon: 'FileText' },
+      { id: ROUTES.VERSIONS, label: 'Version History', icon: 'History' },
+      { id: ROUTES.REVIEW, label: 'Client Review', icon: 'ClipboardCheck' },
+      { id: ROUTES.DEVELOPER_READINESS, label: 'Developer Readiness', icon: 'CheckSquare' },
+      { id: ROUTES.EXPORT, label: 'Export', icon: 'Download' },
+    ],
+  },
 ];
+
+export const SIDEBAR_NAV_ITEMS = SIDEBAR_NAV_GROUPS.flatMap((group) => group.items);
 
 export const ROUTE_META = {
   [ROUTES.LANDING]: {
@@ -69,6 +95,16 @@ export const ROUTE_META = {
     breadcrumb: 'Dependencies & Impact',
     description: 'Requirement blockers, relationships, and delivery impact.',
   },
+  [ROUTES.DECISIONS]: {
+    title: 'Decision Ledger & Intent Trail',
+    breadcrumb: 'Decision Ledger',
+    description: 'Track client-clarified decisions, rationale, and session intent history.',
+  },
+  [ROUTES.SCOPE_INTELLIGENCE]: {
+    title: 'Scope Intelligence',
+    breadcrumb: 'Scope Intelligence',
+    description: 'Scope Change Radar, Readiness Gate, and gap & risk prompts.',
+  },
   [ROUTES.BRIEF]: {
     title: 'Project Brief Builder',
     breadcrumb: 'Project Brief',
@@ -83,6 +119,11 @@ export const ROUTE_META = {
     title: 'Client Review',
     breadcrumb: 'Client Review',
     description: 'Client-facing brief summary and open decision checklist.',
+  },
+  [ROUTES.DEVELOPER_READINESS]: {
+    title: 'Developer Readiness & Handoff',
+    breadcrumb: 'Developer Readiness',
+    description: 'Testability checks, acceptance criteria drafts, traceability, and handoff pack.',
   },
   [ROUTES.EXPORT]: {
     title: 'Export Brief',

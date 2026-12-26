@@ -16,6 +16,10 @@ import VersionHistoryPage from './features/version-history/VersionHistoryPage.js
 import ClientReviewPage from './features/client-review/ClientReviewPage.jsx';
 import ExportPage from './features/export/ExportPage.jsx';
 import SettingsPage from './features/settings/SettingsPage.jsx';
+import DecisionLedgerPage from './features/decisions/DecisionLedgerPage.jsx';
+import ScopeIntelligencePage from './features/scope-intelligence/ScopeIntelligencePage.jsx';
+import DeveloperReadinessPage from './features/developer-readiness/DeveloperReadinessPage.jsx';
+import { computeWorkflowProgress } from './utils/workflowHelpers.js';
 import { analyzeRequest } from './services/api.js';
 import {
   DEFAULT_LOCAL_DRAFTS,
@@ -87,7 +91,17 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [apiError, setApiError] = useState('');
+  const [undoStack, setUndoStack] = useState([]);
+  const [lastSavedAt, setLastSavedAt] = useState(initialSession?.updatedAt || null);
+  const [recoveredNotice, setRecoveredNotice] = useState(() =>
+    initialSession?.analysis
+      ? `Recovered previous local session${
+          initialSession.activeProjectName ? ` (${initialSession.activeProjectName})` : ''
+        } from browser storage.`
+      : ''
+  );
   const abortControllerRef = useRef(null);
+  const lastUndoAtRef = useRef(0);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -99,7 +113,7 @@ export default function App() {
 
   // Persist current active working draft so browser refresh never loses edits
   useEffect(() => {
-    saveActiveSession({
+    const ok = saveActiveSession({
       activeProjectId,
       activeProjectName,
       projectType,
@@ -107,6 +121,9 @@ export default function App() {
       analysis,
       localDrafts,
     });
+    if (ok) {
+      setLastSavedAt(new Date().toISOString());
+    }
   }, [activeProjectId, activeProjectName, projectType, requestText, analysis, localDrafts]);
 
   // Keep currently open saved project synchronized with active edits (without touching separate saved versions)
@@ -184,6 +201,26 @@ export default function App() {
     setSearchQuery('');
     setValidationError('');
     setApiError('');
+    setUndoStack([]);
+  };
+
+  const pushUndoSnapshot = (currentAnalysis, { throttleMs = 0 } = {}) => {
+    if (!currentAnalysis) return;
+    const now = Date.now();
+    if (throttleMs > 0 && now - lastUndoAtRef.current < throttleMs) {
+      return;
+    }
+    lastUndoAtRef.current = now;
+    setUndoStack((prev) => [cloneData(currentAnalysis), ...prev].slice(0, 20));
+  };
+
+  const handleUndo = () => {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const [latest, ...rest] = prev;
+      setAnalysis(latest);
+      return rest;
+    });
   };
 
   const handleAnalyze = async () => {
@@ -207,8 +244,20 @@ export default function App() {
     setIsLoading(true);
     try {
       const result = await analyzeRequest(trimmed, { signal: controller.signal });
+      const freshDrafts = normalizeLocalDrafts(DEFAULT_LOCAL_DRAFTS);
+      freshDrafts.baselineSnapshot = cloneData(result);
+      freshDrafts.intentEvents = [
+        {
+          id: createStableId('ev'),
+          kind: 'Analysis Completed',
+          title: `Analyzed request (${result.requirements?.length || 0} requirements)`,
+          detail: result.summary || '',
+          timestamp: new Date().toISOString(),
+        },
+      ];
       setAnalysis(result);
-      setLocalDrafts(normalizeLocalDrafts(DEFAULT_LOCAL_DRAFTS));
+      setLocalDrafts(freshDrafts);
+      setUndoStack([]);
       setActiveFilter('ALL');
       setSearchQuery('');
     } catch (err) {
@@ -228,12 +277,17 @@ export default function App() {
 
   // Editing handlers — never modify status, evidence, or originalRequest
   const handleUpdateSummary = (nextSummary) => {
-    setAnalysis((prev) => (prev ? { ...prev, summary: nextSummary } : prev));
+    setAnalysis((prev) => {
+      if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
+      return { ...prev, summary: nextSummary };
+    });
   };
 
   const handleUpdateRequirement = (id, patch) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
       return {
         ...prev,
         requirements: prev.requirements.map((req) => {
@@ -253,6 +307,7 @@ export default function App() {
   const handleUpdateQuestion = (id, nextQuestionText) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
       return {
         ...prev,
         clientQuestions: prev.clientQuestions.map((q) =>
@@ -265,6 +320,7 @@ export default function App() {
   const handleToggleDeliverable = (id) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev);
       return {
         ...prev,
         deliverables: prev.deliverables.map((d) =>
@@ -277,6 +333,7 @@ export default function App() {
   const handleUpdateDeliverableTitle = (id, nextTitle) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
       return {
         ...prev,
         deliverables: prev.deliverables.map((d) =>
@@ -320,6 +377,7 @@ export default function App() {
     setVersions(listVersions(found.id));
     setValidationError('');
     setApiError('');
+    setUndoStack([]);
     setActiveFilter('ALL');
     setSearchQuery('');
   };
@@ -452,6 +510,146 @@ export default function App() {
     navigate(ROUTES.REQUIREMENTS);
   };
 
+  // Phase 2–4 Local Draft Handlers (isolated inside localDrafts)
+  const handleUpdateDecisionLedger = (reqId, patch) => {
+    setLocalDrafts((prev) => {
+      const existing = prev.decisionLedger?.[reqId] || {};
+      return {
+        ...prev,
+        decisionLedger: {
+          ...(prev.decisionLedger || {}),
+          [reqId]: {
+            ...existing,
+            ...patch,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+  };
+
+  const handleToggleAcknowledgeRisk = (riskId) => {
+    setLocalDrafts((prev) => ({
+      ...prev,
+      acknowledgedRisks: {
+        ...(prev.acknowledgedRisks || {}),
+        [riskId]: !prev.acknowledgedRisks?.[riskId],
+      },
+    }));
+  };
+
+  const handleAddAcceptanceCriterion = (reqId, criterion) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.acceptanceDrafts?.[reqId])
+        ? prev.acceptanceDrafts[reqId]
+        : [];
+      return {
+        ...prev,
+        acceptanceDrafts: {
+          ...(prev.acceptanceDrafts || {}),
+          [reqId]: [...list, criterion],
+        },
+      };
+    });
+  };
+
+  const handleUpdateAcceptanceCriterion = (reqId, acId, text) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.acceptanceDrafts?.[reqId])
+        ? prev.acceptanceDrafts[reqId]
+        : [];
+      return {
+        ...prev,
+        acceptanceDrafts: {
+          ...(prev.acceptanceDrafts || {}),
+          [reqId]: list.map((ac) => (ac.id === acId ? { ...ac, text } : ac)),
+        },
+      };
+    });
+  };
+
+  const handleRemoveAcceptanceCriterion = (reqId, acId) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.acceptanceDrafts?.[reqId])
+        ? prev.acceptanceDrafts[reqId]
+        : [];
+      return {
+        ...prev,
+        acceptanceDrafts: {
+          ...(prev.acceptanceDrafts || {}),
+          [reqId]: list.filter((ac) => ac.id !== acId),
+        },
+      };
+    });
+  };
+
+  const handleAddTestCase = (reqId, title) => {
+    const newCase = {
+      id: createStableId('tc'),
+      title,
+      status: 'DRAFT',
+    };
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.testCases?.[reqId]) ? prev.testCases[reqId] : [];
+      return {
+        ...prev,
+        testCases: {
+          ...(prev.testCases || {}),
+          [reqId]: [...list, newCase],
+        },
+      };
+    });
+  };
+
+  const handleToggleTestCaseStatus = (reqId, testId) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.testCases?.[reqId]) ? prev.testCases[reqId] : [];
+      return {
+        ...prev,
+        testCases: {
+          ...(prev.testCases || {}),
+          [reqId]: list.map((tc) =>
+            tc.id === testId
+              ? { ...tc, status: tc.status === 'READY' ? 'DRAFT' : 'READY' }
+              : tc
+          ),
+        },
+      };
+    });
+  };
+
+  const handleRemoveTestCase = (reqId, testId) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.testCases?.[reqId]) ? prev.testCases[reqId] : [];
+      return {
+        ...prev,
+        testCases: {
+          ...(prev.testCases || {}),
+          [reqId]: list.filter((tc) => tc.id !== testId),
+        },
+      };
+    });
+  };
+
+  const handleTrySampleInAnalyzer = (sampleText) => {
+    setRequestText(sampleText);
+    setProjectType('Website');
+    setValidationError('');
+    setApiError('');
+    navigate(ROUTES.NEW_ANALYSIS);
+  };
+
+  const workflowProgress = useMemo(
+    () =>
+      computeWorkflowProgress({
+        analysis,
+        activeProjectId,
+        versionsCount: versions.length,
+        localDrafts,
+      }),
+    [analysis, activeProjectId, versions.length, localDrafts]
+  );
+
   const counts = useMemo(() => {
     const reqs = Array.isArray(analysis?.requirements) ? analysis.requirements : [];
     return {
@@ -479,6 +677,7 @@ export default function App() {
           <LandingPage
             hasAnalysis={Boolean(analysis)}
             onStartNewAnalysis={() => navigate(ROUTES.NEW_ANALYSIS)}
+            onTrySampleInAnalyzer={handleTrySampleInAnalyzer}
             onOpenOverview={() => navigate(ROUTES.OVERVIEW)}
           />
         );
@@ -491,6 +690,7 @@ export default function App() {
             activeProjectName={activeProjectName}
             projectType={projectType}
             counts={counts}
+            nextBestAction={workflowProgress.nextBestAction}
             onOpenProject={handleOpenProject}
             onNavigate={navigate}
           />
@@ -596,12 +796,19 @@ export default function App() {
         );
 
       case ROUTES.EVIDENCE:
-        return <EvidenceAuditPage analysis={analysis} onNavigate={navigate} />;
+        return (
+          <EvidenceAuditPage
+            analysis={analysis}
+            localDrafts={localDrafts}
+            onNavigate={navigate}
+          />
+        );
 
       case ROUTES.QUESTIONS:
         return (
           <ClientQuestionsPage
             analysis={analysis}
+            projectName={activeProjectName}
             localDrafts={localDrafts}
             onUpdateQuestion={handleUpdateQuestion}
             onUpdateQuestionNote={handleUpdateQuestionNote}
@@ -618,6 +825,28 @@ export default function App() {
             onRemoveDraftDependency={handleRemoveDraftDependency}
             onUpdateDraftImpactNote={handleUpdateDraftImpactNote}
             onInspectRequirement={handleInspectRequirementFromDep}
+            onNavigate={navigate}
+          />
+        );
+
+      case ROUTES.DECISIONS:
+        return (
+          <DecisionLedgerPage
+            analysis={analysis}
+            localDrafts={localDrafts}
+            activeProjectName={activeProjectName}
+            versions={versions}
+            onUpdateDecisionLedger={handleUpdateDecisionLedger}
+            onNavigate={navigate}
+          />
+        );
+
+      case ROUTES.SCOPE_INTELLIGENCE:
+        return (
+          <ScopeIntelligencePage
+            analysis={analysis}
+            localDrafts={localDrafts}
+            onToggleAcknowledgeRisk={handleToggleAcknowledgeRisk}
             onNavigate={navigate}
           />
         );
@@ -663,12 +892,30 @@ export default function App() {
           />
         );
 
+      case ROUTES.DEVELOPER_READINESS:
+        return (
+          <DeveloperReadinessPage
+            analysis={analysis}
+            projectName={activeProjectName}
+            projectType={projectType}
+            localDrafts={localDrafts}
+            onAddAcceptanceCriterion={handleAddAcceptanceCriterion}
+            onUpdateAcceptanceCriterion={handleUpdateAcceptanceCriterion}
+            onRemoveAcceptanceCriterion={handleRemoveAcceptanceCriterion}
+            onAddTestCase={handleAddTestCase}
+            onToggleTestCaseStatus={handleToggleTestCaseStatus}
+            onRemoveTestCase={handleRemoveTestCase}
+            onNavigate={navigate}
+          />
+        );
+
       case ROUTES.EXPORT:
         return (
           <ExportPage
             analysis={analysis}
             projectName={activeProjectName}
             projectType={projectType}
+            localDrafts={localDrafts}
             onNavigate={navigate}
           />
         );
@@ -687,6 +934,7 @@ export default function App() {
           <LandingPage
             hasAnalysis={Boolean(analysis)}
             onStartNewAnalysis={() => navigate(ROUTES.NEW_ANALYSIS)}
+            onTrySampleInAnalyzer={handleTrySampleInAnalyzer}
             onOpenOverview={() => navigate(ROUTES.OVERVIEW)}
           />
         );
@@ -707,6 +955,12 @@ export default function App() {
       projectLabel={projectLabel}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
+      completedStages={workflowProgress.completedStages}
+      canUndo={undoStack.length > 0}
+      onUndo={handleUndo}
+      lastSavedAt={lastSavedAt}
+      recoveredNotice={recoveredNotice}
+      onDismissRecovery={() => setRecoveredNotice('')}
     >
       {renderScreen()}
     </AppLayout>

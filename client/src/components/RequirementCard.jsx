@@ -7,8 +7,10 @@ import {
   Pencil,
   Check,
   Lock,
+  Copy,
 } from 'lucide-react';
 import { PRIORITY_META, STATUS_META } from '../utils/statusConfig';
+import { copyTextToClipboard } from '../utils/briefFormatter';
 
 const STATUS_ICONS = {
   CONFIRMED: CheckCircle2,
@@ -18,10 +20,24 @@ const STATUS_ICONS = {
 
 export default function RequirementCard({ requirement, onUpdate }) {
   const [isEditing, setIsEditing] = useState(false);
+  const [copiedQuote, setCopiedQuote] = useState(false);
   const meta = STATUS_META[requirement.status] || STATUS_META.UNCLEAR;
   const StatusIcon = STATUS_ICONS[requirement.status] || HelpCircle;
   const hasEvidence = Boolean(requirement.evidence && requirement.evidence.trim());
   const priorityMeta = requirement.priority ? PRIORITY_META[requirement.priority] : null;
+
+  const handleCopyQuote = async () => {
+    const text = `[${requirement.id}] ${requirement.title || 'Requirement'} (${requirement.status})${
+      hasEvidence ? ` — Evidence: "${requirement.evidence.trim()}"` : ''
+    }`;
+    try {
+      await copyTextToClipboard(text);
+      setCopiedQuote(true);
+      setTimeout(() => setCopiedQuote(false), 1800);
+    } catch {
+      // ignore if clipboard blocked
+    }
+  };
 
   const handleTitleChange = (event) => {
     onUpdate(requirement.id, { title: event.target.value });
@@ -57,28 +73,49 @@ export default function RequirementCard({ requirement, onUpdate }) {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsEditing((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-            isEditing
-              ? 'border-indigo-300 bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100'
-              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
-          }`}
-          aria-expanded={isEditing}
-        >
-          {isEditing ? (
-            <>
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              Done
-            </>
-          ) : (
-            <>
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyQuote}
+            title="Copy requirement ID, status, and evidence quote"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#111827] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            {copiedQuote ? (
+              <>
+                <Check className="h-3 w-3 text-[#16A34A]" aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden sm:inline">Quote</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsEditing((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              isEditing
+                ? 'border-indigo-300 bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+            }`}
+            aria-expanded={isEditing}
+          >
+            {isEditing ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Done
+              </>
+            ) : (
+              <>
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Title & Explanation (editable without altering AI status classification) */}

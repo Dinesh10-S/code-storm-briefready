@@ -102,7 +102,12 @@ const DEMO_SAMPLE = {
   ],
 };
 
-export default function LandingPage({ onStartNewAnalysis, onOpenOverview, hasAnalysis }) {
+export default function LandingPage({
+  onStartNewAnalysis,
+  onTrySampleInAnalyzer,
+  onOpenOverview,
+  hasAnalysis,
+}) {
   const [showSamplePreview, setShowSamplePreview] = useState(false);
 
   return (
@@ -197,10 +202,21 @@ export default function LandingPage({ onStartNewAnalysis, onOpenOverview, hasAna
               </h3>
             </div>
 
-            <Button variant="primary" size="sm" onClick={onStartNewAnalysis}>
-              Analyze Your Own Request
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onTrySampleInAnalyzer && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onTrySampleInAnalyzer(DEMO_SAMPLE.request)}
+                >
+                  Load Text into Analyzer
+                </Button>
+              )}
+              <Button variant="primary" size="sm" onClick={onStartNewAnalysis}>
+                Analyze Your Own Request
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">

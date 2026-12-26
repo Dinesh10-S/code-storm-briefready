@@ -192,6 +192,61 @@ export function formatReviewSummary(
 }
 
 /**
+ * Format a ready-to-send Client Clarification Pack containing open questions,
+ * linked requirement context, and empty client response placeholders.
+ */
+export function formatClarificationPack(
+  brief,
+  { projectName = '', questionNotes = {} } = {}
+) {
+  if (!brief) return '';
+
+  const requirements = Array.isArray(brief.requirements) ? brief.requirements : [];
+  const questions = Array.isArray(brief.clientQuestions) ? brief.clientQuestions : [];
+  const reqMap = new Map(requirements.map((r) => [r.id, r]));
+
+  const lines = [
+    `# CLIENT CLARIFICATION PACK — ${projectName?.trim() || 'BriefReady Project'}`,
+    'Prepared with BriefReady · Please reply with answers to the items below so we can finalize your project scope.',
+    '',
+    '## Project Summary',
+    brief.summary?.trim() || 'No project summary provided.',
+    '',
+    `## Clarification Questions (${questions.length})`,
+  ];
+
+  if (questions.length === 0) {
+    lines.push('- No clarification questions pending.');
+  } else {
+    questions.forEach((q, idx) => {
+      const related = Array.isArray(q.relatedRequirementIds) ? q.relatedRequirementIds : [];
+      const relatedTitles = related
+        .map((id) => {
+          const req = reqMap.get(id);
+          return req ? `${id} (${req.title} — ${req.status})` : id;
+        })
+        .join('; ');
+
+      lines.push('');
+      lines.push(`${idx + 1}. [${q.id}] ${q.question?.trim() || 'Untitled question'}`);
+      if (relatedTitles) {
+        lines.push(`   Context: ${relatedTitles}`);
+      }
+      if (q.whyItMatters || q.reason) {
+        lines.push(`   Why it matters: ${q.whyItMatters || q.reason}`);
+      }
+      const localDraftNote = questionNotes[q.id]?.trim();
+      if (localDraftNote) {
+        lines.push(`   Call Note (Local Draft): ${localDraftNote}`);
+      }
+      lines.push('   Client Answer: [Pending reply]');
+    });
+  }
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
  * Copy text using the Clipboard API with a reliable textarea fallback.
  */
 export async function copyTextToClipboard(text, { clipboard, doc } = {}) {

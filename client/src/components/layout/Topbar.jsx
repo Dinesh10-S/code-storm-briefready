@@ -1,5 +1,13 @@
 import React from 'react';
-import { Menu, Search, Sparkles, ChevronRight, FileText } from 'lucide-react';
+import {
+  Menu,
+  Search,
+  Sparkles,
+  ChevronRight,
+  FileText,
+  Undo2,
+  CheckCircle2,
+} from 'lucide-react';
 import { ROUTE_META, ROUTES } from '../../app/routes';
 import Button from '../ui/Button.jsx';
 
@@ -11,6 +19,9 @@ export default function Topbar({
   hasAnalysis,
   searchQuery,
   onSearchChange,
+  canUndo,
+  onUndo,
+  lastSavedAt,
 }) {
   const meta = ROUTE_META[activeRoute] || ROUTE_META[ROUTES.OVERVIEW];
 
@@ -20,6 +31,14 @@ export default function Topbar({
       onNavigate(ROUTES.REQUIREMENTS);
     }
   };
+
+  const formattedSavedTime = lastSavedAt
+    ? new Date(lastSavedAt).toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : null;
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
@@ -60,7 +79,32 @@ export default function Topbar({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Local Autosave Indicator */}
+          {formattedSavedTime && (
+            <span
+              className="hidden items-center gap-1 rounded-full border border-green-200 bg-green-50/70 px-2.5 py-1 text-[11px] font-medium tabular-nums text-[#16A34A] xl:inline-flex"
+              title="Working session automatically saved locally in browser storage"
+            >
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              Autosaved {formattedSavedTime}
+            </span>
+          )}
+
+          {/* Undo Recent Edit */}
+          {canUndo && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onUndo}
+              title="Undo last edit (Ctrl+Z)"
+              aria-label="Undo last edit"
+            >
+              <Undo2 className="h-3.5 w-3.5 text-[#4F46E5]" aria-hidden="true" />
+              <span className="hidden sm:inline">Undo</span>
+            </Button>
+          )}
+
           {hasAnalysis && (
             <form onSubmit={handleSearchSubmit} className="relative hidden md:block">
               <Search
@@ -78,7 +122,7 @@ export default function Topbar({
                 }}
                 placeholder="Search requirements…"
                 aria-label="Quick search requirements"
-                className="w-48 rounded-xl border border-slate-200 bg-[#F8FAFC] py-1.5 pl-9 pr-3 text-xs text-[#111827] placeholder:text-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 lg:w-56"
+                className="w-44 rounded-xl border border-slate-200 bg-[#F8FAFC] py-1.5 pl-9 pr-3 text-xs text-[#111827] placeholder:text-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 lg:w-52"
               />
             </form>
           )}
@@ -88,7 +132,7 @@ export default function Topbar({
               variant="outline"
               size="sm"
               onClick={() => onNavigate(ROUTES.BRIEF)}
-              className="hidden sm:inline-flex"
+              className="hidden md:inline-flex"
             >
               <FileText className="h-3.5 w-3.5 text-[#4F46E5]" aria-hidden="true" />
               Project Brief

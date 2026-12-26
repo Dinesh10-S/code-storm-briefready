@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { History, X } from 'lucide-react';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
+import WorkflowStepper from './WorkflowStepper.jsx';
 
 export default function AppLayout({
   activeRoute,
@@ -13,12 +15,25 @@ export default function AppLayout({
   projectLabel,
   searchQuery,
   onSearchChange,
+  completedStages,
+  canUndo,
+  onUndo,
+  lastSavedAt,
+  recoveredNotice,
+  onDismissRecovery,
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] text-[#111827]">
+      <a
+        href="#main-workspace-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-[#4F46E5] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <Sidebar
         activeRoute={activeRoute}
         onNavigate={onNavigate}
@@ -40,9 +55,42 @@ export default function AppLayout({
           hasAnalysis={hasAnalysis}
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
+          canUndo={canUndo}
+          onUndo={onUndo}
+          lastSavedAt={lastSavedAt}
         />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <WorkflowStepper
+          activeRoute={activeRoute}
+          completedStages={completedStages}
+          onNavigate={onNavigate}
+        />
+
+        <main
+          id="main-workspace-content"
+          className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8"
+        >
+          {recoveredNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-2.5 text-xs text-[#111827]"
+            >
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 shrink-0 text-[#4F46E5]" aria-hidden="true" />
+                <span>{recoveredNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onDismissRecovery}
+                aria-label="Dismiss session recovery notice"
+                className="rounded-lg p-1 text-slate-500 hover:bg-white hover:text-[#111827] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
           {children}
         </main>
 

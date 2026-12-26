@@ -14,6 +14,7 @@ import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import { PRIORITY_META, STATUS_META } from '../../utils/statusConfig';
+import { detectDependencyConflicts } from '../../utils/scopeIntelligence';
 import { ROUTES } from '../../app/routes';
 
 const IMPACT_DIMENSIONS = [
@@ -84,6 +85,7 @@ export default function DependenciesImpactPage({
     ? localDrafts.dependencies
     : [];
   const draftImpacts = localDrafts?.impactNotes || {};
+  const conflicts = detectDependencyConflicts(requirements, draftDependencies);
 
   const effectiveFrom = reqMap.has(fromReqId) ? fromReqId : requirements[0]?.id || '';
   const effectiveTo = reqMap.has(toReqId)
@@ -130,6 +132,40 @@ export default function DependenciesImpactPage({
           </p>
         </div>
       </div>
+
+      {/* Automated Conflict & Cycle Review */}
+      {conflicts.length > 0 && (
+        <Card className="border-rose-200 bg-rose-50/50 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-[#E11D48]">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Dependency Conflicts Detected ({conflicts.length})
+            </h2>
+            <Badge tone="missing">Review Required</Badge>
+          </div>
+          <ul className="space-y-1.5 text-xs text-rose-900">
+            {conflicts.map((conflict) => (
+              <li key={conflict.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 px-3 py-2 border border-rose-200">
+                <span>
+                  <strong>{conflict.kind}:</strong> {conflict.message}
+                </span>
+                <div className="flex gap-1.5">
+                  {conflict.requirementIds.map((reqId) => (
+                    <button
+                      key={reqId}
+                      type="button"
+                      onClick={() => onInspectRequirement(reqId)}
+                      className="rounded bg-[#111827] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#4F46E5]"
+                    >
+                      {reqId}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {/* Section 1: Backend-Supplied Dependencies & Impacts */}
       <div className="space-y-4">
