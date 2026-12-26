@@ -14,6 +14,10 @@ export function formatBriefForCopy(brief) {
   const requirements = Array.isArray(brief.requirements) ? brief.requirements : [];
   const questions = Array.isArray(brief.clientQuestions) ? brief.clientQuestions : [];
   const deliverables = Array.isArray(brief.deliverables) ? brief.deliverables : [];
+  const assumptions = Array.isArray(brief.assumptions) ? brief.assumptions : [];
+  const acceptanceCriteria = Array.isArray(brief.acceptanceCriteria)
+    ? brief.acceptanceCriteria
+    : [];
 
   const confirmed = requirements.filter((r) => r.status === 'CONFIRMED');
   const unclear = requirements.filter((r) => r.status === 'UNCLEAR');
@@ -93,6 +97,95 @@ export function formatBriefForCopy(brief) {
       const title = d.title?.trim() || 'Untitled deliverable';
       lines.push(`- ${marker} [${d.id}] ${title} — ${statusLabel}`);
     });
+  }
+
+  if (assumptions.length > 0) {
+    lines.push('');
+    lines.push(`## Identified Assumptions (${assumptions.length})`);
+    assumptions.forEach((item) => lines.push(`- ${item}`));
+  }
+
+  if (acceptanceCriteria.length > 0) {
+    lines.push('');
+    lines.push(`## Acceptance Criteria (${acceptanceCriteria.length})`);
+    acceptanceCriteria.forEach((item) => {
+      const label = typeof item === 'string' ? item : item.criterion || JSON.stringify(item);
+      lines.push(`- ${label}`);
+    });
+  }
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
+ * Format a complete local Client Review draft summary for copying.
+ * Explicitly labels all decisions as locally recorded drafts.
+ */
+export function formatReviewSummary(
+  brief,
+  { projectName = '', reviewDecisions = {}, reviewNotes = {}, overallReviewNote = '' } = {}
+) {
+  if (!brief) return '';
+
+  const requirements = Array.isArray(brief.requirements) ? brief.requirements : [];
+  const questions = Array.isArray(brief.clientQuestions) ? brief.clientQuestions : [];
+
+  const allItems = [
+    ...requirements.map((r) => ({ id: r.id, label: r.title, kind: r.status })),
+    ...questions.map((q) => ({ id: q.id, label: q.question, kind: 'QUESTION' })),
+  ];
+
+  let acceptedCount = 0;
+  let unresolvedCount = 0;
+  let rejectedCount = 0;
+
+  allItems.forEach((item) => {
+    const decision = reviewDecisions[item.id] || 'UNRESOLVED';
+    if (decision === 'ACCEPTED') acceptedCount += 1;
+    else if (decision === 'REJECTED') rejectedCount += 1;
+    else unresolvedCount += 1;
+  });
+
+  const lines = [
+    `# CLIENT REVIEW SUMMARY — ${projectName?.trim() || 'BriefReady Project'}`,
+    'Status: LOCAL REVIEW DRAFT ONLY (Not submitted to or signed off by client)',
+    '',
+    '## Project Summary',
+    brief.summary?.trim() || 'No project summary provided.',
+    '',
+    `## Decision Summary (Accepted: ${acceptedCount} | Unresolved: ${unresolvedCount} | Rejected: ${rejectedCount})`,
+    '',
+    '### Requirements Review',
+  ];
+
+  if (requirements.length === 0) {
+    lines.push('- None');
+  } else {
+    requirements.forEach((req) => {
+      const decision = reviewDecisions[req.id] || 'UNRESOLVED';
+      const note = reviewNotes[req.id]?.trim();
+      lines.push(`- [${req.id}] ${req.title?.trim() || 'Untitled'} | Scope: ${req.status} | Local Decision: ${decision}`);
+      if (note) lines.push(`  Note: ${note}`);
+    });
+  }
+
+  lines.push('');
+  lines.push('### Clarification Questions Review');
+  if (questions.length === 0) {
+    lines.push('- None');
+  } else {
+    questions.forEach((q) => {
+      const decision = reviewDecisions[q.id] || 'UNRESOLVED';
+      const note = reviewNotes[q.id]?.trim();
+      lines.push(`- [${q.id}] ${q.question?.trim() || 'Untitled'} | Local Decision: ${decision}`);
+      if (note) lines.push(`  Note: ${note}`);
+    });
+  }
+
+  if (overallReviewNote?.trim()) {
+    lines.push('');
+    lines.push('## Overall Review Note (Local Draft)');
+    lines.push(overallReviewNote.trim());
   }
 
   return lines.join('\n').trim() + '\n';

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
+  ShieldCheck,
 } from 'lucide-react';
 import RequirementCard from './RequirementCard.jsx';
 import { STATUS_META, STATUS_ORDER } from '../utils/statusConfig';
@@ -23,6 +24,8 @@ export default function AnalysisResults({
   onUpdateRequirement,
   activeFilter,
   onFilterChange,
+  onOpenEvidenceAudit,
+  onOpenBriefBuilder,
 }) {
   const [showOriginalRequest, setShowOriginalRequest] = useState(true);
 
@@ -43,29 +46,62 @@ export default function AnalysisResults({
 
   return (
     <section aria-labelledby="analysis-results-heading" className="space-y-6">
-      {/* Header + Step indicator */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      {/* Header + Quick Workspace Actions */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
-            Step 2 of 3
+          <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-[#16A34A]">
+            Analysis Complete
           </span>
           <h2
             id="analysis-results-heading"
-            className="text-xl font-bold tracking-tight text-navy-900 sm:text-2xl"
+            className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl"
           >
             Requirement Analysis Breakdown
           </h2>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Review each requirement alongside its exact client evidence. Click <span className="font-medium text-slate-800">Edit</span> to refine titles or explanations.
+          <p className="mt-0.5 text-sm text-[#64748B]">
+            Review each requirement alongside its exact client evidence. Click{' '}
+            <span className="font-medium text-[#111827]">Edit</span> to refine titles or explanations.
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 sm:self-auto">
-          <Layers className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
-          <span className="tabular-nums">
-            Deliverables: {deliverablesDone}/{deliverables.length} done
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <Layers className="h-3.5 w-3.5 text-[#4F46E5]" aria-hidden="true" />
+            <span className="tabular-nums">
+              Deliverables: {deliverablesDone}/{deliverables.length} done
+            </span>
           </span>
-        </span>
+          {onOpenEvidenceAudit && (
+            <button
+              type="button"
+              onClick={onOpenEvidenceAudit}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] transition hover:border-indigo-300 hover:text-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[#7C3AED]" aria-hidden="true" />
+              Evidence Audit
+            </button>
+          )}
+          {onOpenBriefBuilder && (
+            <button
+              type="button"
+              onClick={onOpenBriefBuilder}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Open Brief Builder
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* AI-Generated Brief Summary */}
+      <div className="rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-xs">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5]">
+          AI-Generated Brief Summary
+        </p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#111827] sm:text-[15px]">
+          {analysis.summary?.trim() || 'No summary returned by the analysis service.'}
+        </p>
       </div>
 
       {/* Dynamic Counts Summary Grid */}
@@ -73,16 +109,16 @@ export default function AnalysisResults({
         <button
           type="button"
           onClick={() => onFilterChange('ALL')}
-          className={`rounded-xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+          className={`rounded-xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
             activeFilter === 'ALL'
-              ? 'border-navy-900 bg-navy-900 text-white shadow-sm'
-              : 'border-slate-200 bg-white text-navy-900 hover:border-navy-300'
+              ? 'border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs'
+              : 'border-slate-200 bg-white text-[#111827] hover:border-indigo-300'
           }`}
           aria-pressed={activeFilter === 'ALL'}
         >
           <p
             className={`text-xs font-semibold uppercase tracking-wider ${
-              activeFilter === 'ALL' ? 'text-slate-300' : 'text-slate-500'
+              activeFilter === 'ALL' ? 'text-indigo-100' : 'text-[#64748B]'
             }`}
           >
             Total
@@ -90,7 +126,7 @@ export default function AnalysisResults({
           <p className="mt-1.5 text-3xl font-bold tabular-nums">{counts.ALL}</p>
           <p
             className={`mt-1 text-xs ${
-              activeFilter === 'ALL' ? 'text-teal-300' : 'text-slate-500'
+              activeFilter === 'ALL' ? 'text-indigo-100' : 'text-[#64748B]'
             }`}
           >
             All requirements
@@ -106,9 +142,9 @@ export default function AnalysisResults({
               key={statusKey}
               type="button"
               onClick={() => onFilterChange(statusKey)}
-              className={`rounded-xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+              className={`rounded-xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                 meta.metricBgClass
-              } ${isActive ? 'ring-2 ring-navy-900/80 shadow-sm' : ''}`}
+              } ${isActive ? 'ring-2 ring-[#4F46E5] shadow-xs' : ''}`}
               aria-pressed={isActive}
             >
               <div className="flex items-center justify-between gap-2">
@@ -120,7 +156,7 @@ export default function AnalysisResults({
               <p className={`mt-1.5 text-3xl font-bold tabular-nums ${meta.metricTextClass}`}>
                 {counts[statusKey]}
               </p>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-[#64748B]">
                 {counts.ALL > 0 ? `${Math.round((counts[statusKey] / counts.ALL) * 100)}% of total` : '0% of total'}
               </p>
             </button>
@@ -133,12 +169,12 @@ export default function AnalysisResults({
         <button
           type="button"
           onClick={() => setShowOriginalRequest((prev) => !prev)}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500 sm:px-5"
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 sm:px-5"
           aria-expanded={showOriginalRequest}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <FileText className="h-4 w-4 text-navy-700" aria-hidden="true" />
-            <span className="text-sm font-semibold text-navy-900">Original Client Request</span>
+            <FileText className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
+            <span className="text-sm font-semibold text-[#111827]">Original Client Request</span>
             <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
               <Lock className="h-3 w-3" aria-hidden="true" />
               Unchanged source
@@ -151,7 +187,7 @@ export default function AnalysisResults({
           )}
         </button>
         {showOriginalRequest && (
-          <div className="border-t border-slate-200 bg-slate-50/80 px-4 py-3.5 sm:px-5">
+          <div className="border-t border-slate-200 bg-[#F8FAFC] px-4 py-3.5 sm:px-5">
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
               {analysis.originalRequest?.trim() || 'No original request text recorded.'}
             </p>
@@ -175,10 +211,10 @@ export default function AnalysisResults({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onFilterChange(tab.key)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-teal-500 sm:text-sm ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
                 isSelected
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:text-teal-800'
+                  ? 'bg-[#4F46E5] text-white shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-[#4F46E5]'
               }`}
             >
               {tab.label}
@@ -190,11 +226,11 @@ export default function AnalysisResults({
       {/* Global empty state when backend returns empty requirements array */}
       {requirements.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-          <p className="text-base font-semibold text-navy-900">
+          <p className="text-base font-semibold text-[#111827]">
             No requirements were returned for this request
           </p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
-            The backend completed successfully with an empty requirements list. Try providing more project detail or review the clarification questions and deliverables below.
+          <p className="mx-auto mt-1 max-w-md text-sm text-[#64748B]">
+            The backend completed successfully with an empty requirements list. Try providing more project detail or review the clarification questions and deliverables.
           </p>
         </div>
       ) : (
@@ -214,19 +250,19 @@ export default function AnalysisResults({
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div>
-                      <h3 className="text-base font-bold text-navy-900 sm:text-lg">
+                      <h3 className="text-base font-bold text-[#111827] sm:text-lg">
                         {meta.heading}{' '}
-                        <span className="ml-1 text-sm font-semibold tabular-nums text-slate-500">
+                        <span className="ml-1 text-sm font-semibold tabular-nums text-[#64748B]">
                           ({groupItems.length})
                         </span>
                       </h3>
-                      <p className="text-xs text-slate-500">{meta.shortDesc}</p>
+                      <p className="text-xs text-[#64748B]">{meta.shortDesc}</p>
                     </div>
                   </div>
                 </div>
 
                 {groupItems.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-5 text-sm text-slate-500">
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-5 text-sm text-[#64748B]">
                     {meta.emptyMessage}
                   </div>
                 ) : (

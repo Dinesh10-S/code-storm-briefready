@@ -15,31 +15,31 @@ export default function DeliverablesChecklist({
   return (
     <section
       aria-labelledby="deliverables-checklist-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5]">
             <ListChecks className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
             <h2
               id="deliverables-checklist-heading"
-              className="text-lg font-bold tracking-tight text-navy-900"
+              className="text-lg font-bold tracking-tight text-[#111827]"
             >
               Deliverables Checklist
             </h2>
-            <p className="text-xs text-slate-500 sm:text-sm">
+            <p className="text-xs text-[#64748B] sm:text-sm">
               Track completion and refine deliverable titles before copying the brief.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
-          <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-teal-800">
+          <span className="rounded-full border border-green-200 bg-green-50 px-3 py-1 text-[#16A34A]">
             {completedCount} completed
           </span>
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-slate-700">
+          <span className="rounded-full border border-slate-200 bg-[#F8FAFC] px-3 py-1 text-slate-700">
             {remainingCount} remaining
           </span>
         </div>
@@ -56,11 +56,11 @@ export default function DeliverablesChecklist({
             aria-label="Deliverables completion progress"
           >
             <div
-              className="h-full rounded-full bg-teal-600 transition-all duration-300"
+              className="h-full rounded-full bg-[#4F46E5] transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium tabular-nums text-slate-500">
+          <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium tabular-nums text-[#64748B]">
             <span>
               {completedCount} of {items.length} done
             </span>
@@ -70,7 +70,7 @@ export default function DeliverablesChecklist({
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-dashed border-slate-200 bg-[#F8FAFC] px-4 py-6 text-center text-sm text-[#64748B]">
           No deliverables were returned for this request.
         </div>
       ) : (
@@ -83,8 +83,8 @@ export default function DeliverablesChecklist({
                 key={item.id}
                 className={`flex items-start gap-3 rounded-xl border p-3 transition sm:p-3.5 ${
                   item.done
-                    ? 'border-teal-200 bg-teal-50/50'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                    ? 'border-green-200 bg-green-50/40'
+                    : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-300'
                 }`}
               >
                 <div className="flex flex-1 items-start gap-3">
@@ -93,7 +93,7 @@ export default function DeliverablesChecklist({
                     type="checkbox"
                     checked={Boolean(item.done)}
                     onChange={() => onToggleDeliverable(item.id)}
-                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-teal-600 focus:ring-2 focus:ring-teal-500"
+                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-[#4F46E5] focus:ring-2 focus:ring-indigo-500"
                   />
 
                   <div className="min-w-0 flex-1">
@@ -109,7 +109,7 @@ export default function DeliverablesChecklist({
                           onChange={(event) =>
                             onUpdateDeliverableTitle(item.id, event.target.value)
                           }
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-200"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#111827] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-indigo-200"
                           placeholder="Enter deliverable title"
                         />
                       </div>
@@ -117,10 +117,10 @@ export default function DeliverablesChecklist({
                       <label
                         htmlFor={`deliverable-check-${item.id}`}
                         className={`flex cursor-pointer flex-wrap items-center gap-2 text-sm leading-relaxed ${
-                          item.done ? 'text-slate-500 line-through' : 'font-medium text-slate-800'
+                          item.done ? 'text-[#64748B] line-through' : 'font-medium text-[#111827]'
                         }`}
                       >
-                        <span className="inline-block rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-navy-900 no-underline">
+                        <span className="inline-block rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#111827] no-underline">
                           {item.id}
                         </span>
                         <span>{item.title?.trim() || 'Untitled deliverable'}</span>
@@ -135,9 +135,9 @@ export default function DeliverablesChecklist({
                   aria-label={
                     isEditing ? `Save deliverable ${item.id}` : `Edit deliverable ${item.id}`
                   }
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     isEditing
-                      ? 'border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100'
+                      ? 'border-indigo-300 bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                   }`}
                 >

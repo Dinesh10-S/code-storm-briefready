@@ -105,13 +105,38 @@ export function validateAnalysisResponse(payload, fallbackRequestText = '') {
       );
     }
 
-    return {
+    const itemObj = {
       id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `R${index + 1}`,
       title: typeof item.title === 'string' ? item.title : '',
       status,
       evidence: typeof item.evidence === 'string' ? item.evidence : '',
       reason: typeof item.reason === 'string' ? item.reason : '',
     };
+
+    // Pass through optional intelligence fields ONLY when explicitly provided by backend
+    if (typeof item.priority === 'string' && item.priority.trim()) {
+      itemObj.priority = item.priority.trim().toUpperCase();
+    }
+    if (typeof item.verification === 'string' && item.verification.trim()) {
+      itemObj.verification = item.verification.trim();
+    }
+    if (isPlainObject(item.verification)) {
+      itemObj.verification = item.verification;
+    }
+    if (Array.isArray(item.dependencies)) {
+      itemObj.dependencies = item.dependencies.filter((d) => typeof d === 'string' && d.trim());
+    }
+    if (Array.isArray(item.blockedBy)) {
+      itemObj.blockedBy = item.blockedBy.filter((d) => typeof d === 'string' && d.trim());
+    }
+    if (Array.isArray(item.blocks)) {
+      itemObj.blocks = item.blocks.filter((d) => typeof d === 'string' && d.trim());
+    }
+    if (isPlainObject(item.impacts)) {
+      itemObj.impacts = item.impacts;
+    }
+
+    return itemObj;
   });
 
   const clientQuestions = (payload.clientQuestions ?? []).map((item, index) => {
@@ -125,11 +150,26 @@ export function validateAnalysisResponse(payload, fallbackRequestText = '') {
       ? item.relatedRequirementIds.filter((id) => typeof id === 'string' && id.trim().length > 0)
       : [];
 
-    return {
+    const qObj = {
       id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `Q${index + 1}`,
       question: typeof item.question === 'string' ? item.question : '',
       relatedRequirementIds,
     };
+
+    if (typeof item.reason === 'string' && item.reason.trim()) {
+      qObj.reason = item.reason.trim();
+    }
+    if (typeof item.whyItMatters === 'string' && item.whyItMatters.trim()) {
+      qObj.whyItMatters = item.whyItMatters.trim();
+    }
+    if (typeof item.priority === 'string' && item.priority.trim()) {
+      qObj.priority = item.priority.trim().toUpperCase();
+    }
+    if (typeof item.resolved === 'boolean') {
+      qObj.resolved = item.resolved;
+    }
+
+    return qObj;
   });
 
   const deliverables = (payload.deliverables ?? []).map((item, index) => {
@@ -146,7 +186,7 @@ export function validateAnalysisResponse(payload, fallbackRequestText = '') {
     };
   });
 
-  return {
+  const normalized = {
     originalRequest:
       typeof payload.originalRequest === 'string' && payload.originalRequest.length > 0
         ? payload.originalRequest
@@ -156,6 +196,26 @@ export function validateAnalysisResponse(payload, fallbackRequestText = '') {
     clientQuestions,
     deliverables,
   };
+
+  if (Array.isArray(payload.assumptions)) {
+    normalized.assumptions = payload.assumptions.filter((a) => typeof a === 'string' && a.trim());
+  }
+  if (Array.isArray(payload.acceptanceCriteria)) {
+    normalized.acceptanceCriteria = payload.acceptanceCriteria.filter(
+      (a) => typeof a === 'string' || isPlainObject(a)
+    );
+  }
+  if (Array.isArray(payload.dependencies)) {
+    normalized.dependencies = payload.dependencies;
+  }
+  if (isPlainObject(payload.impacts)) {
+    normalized.impacts = payload.impacts;
+  }
+  if (typeof payload.approvalStatus === 'string' && payload.approvalStatus.trim()) {
+    normalized.approvalStatus = payload.approvalStatus.trim();
+  }
+
+  return normalized;
 }
 
 /**

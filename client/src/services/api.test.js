@@ -7,6 +7,11 @@ import {
   ApiError,
 } from './api.js';
 import { formatBriefForCopy, copyTextToClipboard } from '../utils/briefFormatter.js';
+import {
+  splitTextByEvidence,
+  filterAndSortRequirements,
+} from '../utils/evidenceHelpers.js';
+import { ROUTES, routeFromHash, hashFromRoute } from '../app/routes.js';
 
 function mockJsonResponse(body, { status = 200, statusText = 'OK' } = {}) {
   return {
@@ -359,4 +364,88 @@ test('10. copyTextToClipboard writes via navigator.clipboard, falls back on reje
       }),
     /Clipboard copy failed \(Clipboard blocked\)/
   );
+});
+
+test('11. splitTextByEvidence highlights matching quotes case-insensitively without modifying text', () => {
+  const source = 'We need a Bakery Site where customers Browse Cakes and Pastries.';
+  const segments = splitTextByEvidence(source, 'browse cakes and pastries');
+  assert.equal(segments.length, 3);
+  assert.deepEqual(segments[1], { text: 'Browse Cakes and Pastries', match: true });
+
+  const noMatch = splitTextByEvidence(source, 'nonexistent quote');
+  assert.deepEqual(noMatch, [{ text: source, match: false }]);
+
+  const emptyNeedle = splitTextByEvidence(source, '');
+  assert.deepEqual(emptyNeedle, [{ text: source, match: false }]);
+});
+
+test('12. filterAndSortRequirements filters by search/status and sorts by ID or title', () => {
+  const reqs = [
+    { id: 'R10', title: 'Zebra hosting', status: 'MISSING', evidence: '', reason: 'No host' },
+    { id: 'R2', title: 'Alpha catalog', status: 'CONFIRMED', evidence: 'cakes', reason: 'Explicit' },
+    { id: 'R1', title: 'Beta payments', status: 'UNCLEAR', evidence: 'maybe', reason: 'Tentative' },
+  ];
+
+  const byId = filterAndSortRequirements(reqs, { sortBy: 'id' });
+  assert.deepEqual(
+    byId.map((r) => r.id),
+    ['R1', 'R2', 'R10']
+  );
+
+  const byTitle = filterAndSortRequirements(reqs, { sortBy: 'title' });
+  assert.deepEqual(
+    byTitle.map((r) => r.id),
+    ['R2', 'R1', 'R10']
+  );
+
+  const searchCakes = filterAndSortRequirements(reqs, { searchQuery: 'cakes' });
+  assert.deepEqual(
+    searchCakes.map((r) => r.id),
+    ['R2']
+  );
+
+  const onlyMissing = filterAndSortRequirements(reqs, { statusFilter: 'MISSING' });
+  assert.deepEqual(
+    onlyMissing.map((r) => r.id),
+    ['R10']
+  );
+});
+
+test('13. validateAnalysisResponse passes optional priority/dependencies only when supplied', () => {
+  const withoutOptional = validateAnalysisResponse({
+    originalRequest: 'Need a site',
+    summary: 'Summary',
+    requirements: [
+      { id: 'R1', title: 'Site', status: 'CONFIRMED', evidence: 'Need a site', reason: 'Clear' },
+    ],
+  });
+  assert.equal('priority' in withoutOptional.requirements[0], false);
+  assert.equal('assumptions' in withoutOptional, false);
+
+  const withOptional = validateAnalysisResponse({
+    originalRequest: 'Need a site',
+    summary: 'Summary',
+    requirements: [
+      {
+        id: 'R1',
+        title: 'Auth',
+        status: 'UNCLEAR',
+        evidence: 'login',
+        reason: 'Role unclear',
+        priority: 'blocker',
+        dependencies: ['R2'],
+      },
+    ],
+    assumptions: ['Email login assumed'],
+  });
+  assert.equal(withOptional.requirements[0].priority, 'BLOCKER');
+  assert.deepEqual(withOptional.requirements[0].dependencies, ['R2']);
+  assert.deepEqual(withOptional.assumptions, ['Email login assumed']);
+});
+
+test('14. routeFromHash and hashFromRoute handle valid and fallback routes cleanly', () => {
+  assert.equal(routeFromHash('#/evidence'), ROUTES.EVIDENCE);
+  assert.equal(routeFromHash('#/unknown-route'), ROUTES.LANDING);
+  assert.equal(routeFromHash(''), ROUTES.LANDING);
+  assert.equal(hashFromRoute(ROUTES.BRIEF), '#/brief');
 });
