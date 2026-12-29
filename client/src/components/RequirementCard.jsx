@@ -7,8 +7,10 @@ import {
   Pencil,
   Check,
   Lock,
+  Copy,
 } from 'lucide-react';
 import { PRIORITY_META, STATUS_META } from '../utils/statusConfig';
+import { copyTextToClipboard } from '../utils/briefFormatter';
 
 const STATUS_ICONS = {
   CONFIRMED: CheckCircle2,
@@ -18,10 +20,28 @@ const STATUS_ICONS = {
 
 export default function RequirementCard({ requirement, onUpdate }) {
   const [isEditing, setIsEditing] = useState(false);
+  const [copiedQuote, setCopiedQuote] = useState(false);
   const meta = STATUS_META[requirement.status] || STATUS_META.UNCLEAR;
   const StatusIcon = STATUS_ICONS[requirement.status] || HelpCircle;
   const hasEvidence = Boolean(requirement.evidence && requirement.evidence.trim());
   const priorityMeta = requirement.priority ? PRIORITY_META[requirement.priority] : null;
+  const verificationStatus =
+    requirement.verification && typeof requirement.verification === 'object'
+      ? requirement.verification.status
+      : null;
+
+  const handleCopyQuote = async () => {
+    const text = `[${requirement.id}] ${requirement.title || 'Requirement'} (${requirement.status})${
+      hasEvidence ? ` — Evidence: "${requirement.evidence.trim()}"` : ''
+    }`;
+    try {
+      await copyTextToClipboard(text);
+      setCopiedQuote(true);
+      setTimeout(() => setCopiedQuote(false), 1800);
+    } catch {
+      // ignore if clipboard blocked
+    }
+  };
 
   const handleTitleChange = (event) => {
     onUpdate(requirement.id, { title: event.target.value });
@@ -55,30 +75,76 @@ export default function RequirementCard({ requirement, onUpdate }) {
               Priority: {priorityMeta ? priorityMeta.label : requirement.priority}
             </span>
           )}
+          {requirement.confidence && (
+            <span
+              className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#4F46E5]"
+              title="AI classification confidence"
+            >
+              {requirement.confidence} confidence
+            </span>
+          )}
+          {requirement.missingType && requirement.status === 'MISSING' && (
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                requirement.missingType === 'ESSENTIAL'
+                  ? 'border-rose-200 bg-rose-50 text-rose-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+              title="Whether this unanswered decision blocks initial scoping"
+            >
+              {requirement.missingType === 'ESSENTIAL' ? 'Essential decision' : 'Optional detail'}
+            </span>
+          )}
+          {requirement.category && (
+            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+              {requirement.category}
+            </span>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsEditing((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-            isEditing
-              ? 'border-indigo-300 bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100'
-              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
-          }`}
-          aria-expanded={isEditing}
-        >
-          {isEditing ? (
-            <>
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              Done
-            </>
-          ) : (
-            <>
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyQuote}
+            title="Copy requirement ID, status, and evidence quote"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#111827] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            {copiedQuote ? (
+              <>
+                <Check className="h-3 w-3 text-[#16A34A]" aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden sm:inline">Quote</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsEditing((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              isEditing
+                ? 'border-indigo-300 bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+            }`}
+            aria-expanded={isEditing}
+          >
+            {isEditing ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Done
+              </>
+            ) : (
+              <>
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Title & Explanation (editable without altering AI status classification) */}
@@ -137,6 +203,11 @@ export default function RequirementCard({ requirement, onUpdate }) {
                 {requirement.reason?.trim() || 'No explanation provided.'}
               </p>
             </div>
+            {requirement.whyItMatters && (
+              <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-700">
+                <strong className="text-[#111827]">Why it matters:</strong> {requirement.whyItMatters}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -149,6 +220,23 @@ export default function RequirementCard({ requirement, onUpdate }) {
             Original Client Evidence
           </span>
           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#64748B]">
+            {requirement.evidenceQuality?.score !== undefined && (
+              <span
+                className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+                title="Transparent evidence score: exact/normalized quote, semantic relevance, explicitness, completeness, and unsupported inference penalties."
+              >
+                Evidence {requirement.evidenceQuality.score}/100
+              </span>
+            )}
+            {verificationStatus === 'VERIFIED' ? (
+              <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#16A34A]">
+                Verified quote
+              </span>
+            ) : verificationStatus === 'UNVERIFIED' ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#D97706]">
+                Unverified quote
+              </span>
+            ) : null}
             <Lock className="h-3 w-3" aria-hidden="true" />
             Read-only
           </span>

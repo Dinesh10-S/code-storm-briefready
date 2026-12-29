@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyzeRequest,
+  checkBackendHealth,
   validateAnalysisResponse,
   getApiBaseUrl,
   ApiError,
+  MAX_REQUEST_TEXT_CHARS,
 } from './api.js';
 import { formatBriefForCopy, copyTextToClipboard } from '../utils/briefFormatter.js';
 import {
@@ -199,6 +201,29 @@ test('5b. HTTP 500 error surfaces backend error message', async () => {
       err.code === 'HTTP_ERROR' &&
       err.status === 500 &&
       err.message.includes('Upstream AI provider unavailable')
+  );
+});
+
+test('5c. HTTP 422 quality-gate failure returns safe validation details', async () => {
+  await assert.rejects(
+    () =>
+      analyzeRequest('Build a website', {
+        fetchImpl: async () =>
+          mockJsonResponse(
+            {
+              error: 'The analysis failed the final validation quality gate.',
+              code: 'VALIDATION_QUALITY_GATE_FAILED',
+              details: ['Evidence not found in original request.', 'Deliverable links to an unknown requirement.'],
+            },
+            { status: 422 }
+          ),
+      }),
+    (err) =>
+      err instanceof ApiError &&
+      err.code === 'VALIDATION_QUALITY_GATE_FAILED' &&
+      err.status === 422 &&
+      err.details.length === 2 &&
+      err.message.includes('Evidence not found')
   );
 });
 
@@ -448,4 +473,125 @@ test('14. routeFromHash and hashFromRoute handle valid and fallback routes clean
   assert.equal(routeFromHash('#/unknown-route'), ROUTES.LANDING);
   assert.equal(routeFromHash(''), ROUTES.LANDING);
   assert.equal(hashFromRoute(ROUTES.BRIEF), '#/brief');
+});
+
+test('15. Additive v2 intelligence fields pass through validateAnalysisResponse and formatBriefForCopy', () => {
+  const validated = validateAnalysisResponse({
+    originalRequest: 'Public site with login on all pages.',
+    summary: 'Conflict detected.',
+    requirements: [
+      {
+        id: 'R1',
+        title: 'Mandatory login',
+        status: 'UNCLEAR',
+        evidence: 'login on all pages',
+        reason: 'Conflicts with public site.',
+        confidence: 'high',
+        category: 'Authentication',
+        verification: { status: 'VERIFIED', matchType: 'EXACT_SUBSTRING', note: 'Verified.' },
+      },
+      {
+        id: 'R2',
+        title: 'Payment method decision',
+        status: 'MISSING',
+        evidence: '',
+        reason: 'Unspecified.',
+        missingType: 'essential',
+        whyItMatters: 'Determines checkout scope.',
+      },
+    ],
+    suggestedRequirements: [
+      {
+        id: 'S1',
+        title: 'Online payment gateway',
+        rationale: 'Helpful if online payments are desired.',
+        category: 'Payments',
+        source: 'AI_SUGGESTION',
+      },
+    ],
+    contradictions: [
+      {
+        id: 'C1',
+        title: 'Public vs gated',
+        description: 'Cannot be both fully public and login-gated.',
+        conflictingStatements: ['Public site', 'login on all pages'],
+        clarificationQuestion: 'Which pages should remain public?',
+        severity: 'HIGH',
+      },
+    ],
+    doNotAssume: ['Do not assume SSO is required.'],
+    developerRisks: [
+      { id: 'RK1', title: 'Auth rework', detail: 'Access model conflict.', severity: 'HIGH' },
+    ],
+    meta: { schemaVersion: '2.0', provider: 'gemini', model: 'gemini-3.5-flash-lite' },
+  });
+
+  assert.equal(validated.requirements[0].confidence, 'HIGH');
+  assert.equal(validated.requirements[0].category, 'Authentication');
+  assert.equal(validated.requirements[1].missingType, 'ESSENTIAL');
+  assert.equal(validated.requirements[1].whyItMatters, 'Determines checkout scope.');
+  assert.equal(validated.suggestedRequirements.length, 1);
+  assert.equal(validated.contradictions.length, 1);
+  assert.equal(validated.doNotAssume.length, 1);
+  assert.equal(validated.developerRisks.length, 1);
+  assert.equal(validated.meta.schemaVersion, '2.0');
+
+  const text = formatBriefForCopy(validated);
+  assert.match(text, /AI Suggested Requirements — Not Client Confirmed \(1\)/);
+  assert.match(text, /Online payment gateway/);
+  assert.match(text, /Why It Matters: Determines checkout scope\./);
+  assert.match(text, /Detected Contradictions \(1\)/);
+  assert.match(text, /Public vs gated/);
+  assert.match(text, /Do Not Assume \(1\)/);
+  assert.match(text, /Developer Risks \(1\)/);
+});
+
+test('16. analyzeRequest rejects oversized input and checkBackendHealth handles ok/offline', async () => {
+  await assert.rejects(
+    () => analyzeRequest('x'.repeat(MAX_REQUEST_TEXT_CHARS + 1), { fetchImpl: async () => mockJsonResponse({}) }),
+    (err) => err instanceof ApiError && err.code === 'VALIDATION_ERROR'
+  );
+
+  const okHealth = await checkBackendHealth({
+    baseUrl: 'http://localhost:5000',
+    fetchImpl: async () => mockJsonResponse({ status: 'ok', provider: 'gemini', model: 'gemini-2.5-flash', aiConfigured: true }),
+  });
+  assert.equal(okHealth.reachable, true);
+  assert.equal(okHealth.aiConfigured, true);
+
+  const offlineHealth = await checkBackendHealth({
+    baseUrl: 'http://localhost:5000',
+    fetchImpl: async () => {
+      throw new TypeError('Connection refused');
+    },
+  });
+  assert.equal(offlineHealth.reachable, false);
+  assert.equal(offlineHealth.aiConfigured, false);
+});
+
+test('checkBackendHealth exposes PostgreSQL readiness without exposing database credentials', async () => {
+  const { checkBackendHealth } = await import('./api.js');
+  const result = await checkBackendHealth({
+    baseUrl: 'http://localhost:5000',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async text() {
+        return JSON.stringify({
+          status: 'ok',
+          aiConfigured: true,
+          provider: 'gemini',
+          model: 'gemini-3.5-flash-lite',
+          persistenceConfigured: true,
+          persistenceReady: true,
+          database: { ready: true, serverVersion: '16.2' },
+        });
+      },
+    }),
+  });
+  assert.equal(result.reachable, true);
+  assert.equal(result.persistenceConfigured, true);
+  assert.equal(result.persistenceReady, true);
+  assert.equal(result.database.serverVersion, '16.2');
+  assert.equal(JSON.stringify(result).includes('DATABASE_URL'), false);
 });

@@ -1,0 +1,21 @@
+{
+  "name": "briefready-server",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "BriefReady 2.0 backend API and Gemini AI requirement analysis engine",
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test",
+    "eval": "node scripts/evaluateDataset.js",
+    "db:check": "node scripts/checkDatabase.js",
+    "db:migrate": "node scripts/migrateDatabase.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

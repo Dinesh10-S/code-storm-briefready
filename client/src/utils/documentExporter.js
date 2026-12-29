@@ -1,5 +1,18 @@
 import { jsPDF } from 'jspdf';
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
+import { Document, HeadingLevel, ImageRun, Packer, Paragraph, TextRun } from 'docx';
+import { CODE_STORM_LOCKUP_JPEG } from '../assets/brandExportAssets.js';
+
+
+function getBrandLockupBytes() {
+  const encoded = CODE_STORM_LOCKUP_JPEG.split(',')[1];
+  if (!encoded || typeof atob !== 'function') {
+    throw new Error('CODE STORM export branding could not be loaded.');
+  }
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
 
 function sanitizeAsciiForPdf(text) {
   // jsPDF standard Helvetica font uses WinAnsi encoding; normalize smart quotes/dashes cleanly
@@ -19,7 +32,10 @@ export function slugifyFilename(name) {
   return cleaned || 'briefready-project-brief';
 }
 
-export function buildBriefDocumentData(analysis, { projectName = '', projectType = '' } = {}) {
+export function buildBriefDocumentData(
+  analysis,
+  { projectName = '', projectType = '', localDrafts = null, includeLocalAppendix = false } = {}
+) {
   if (!analysis || typeof analysis !== 'object') {
     throw new Error('Cannot export document without an active project brief.');
   }
@@ -28,6 +44,12 @@ export function buildBriefDocumentData(analysis, { projectName = '', projectType
   const questions = Array.isArray(analysis.clientQuestions) ? analysis.clientQuestions : [];
   const deliverables = Array.isArray(analysis.deliverables) ? analysis.deliverables : [];
   const assumptions = Array.isArray(analysis.assumptions) ? analysis.assumptions : [];
+  const suggestedRequirements = Array.isArray(analysis.suggestedRequirements)
+    ? analysis.suggestedRequirements
+    : [];
+  const doNotAssume = Array.isArray(analysis.doNotAssume) ? analysis.doNotAssume : [];
+  const contradictions = Array.isArray(analysis.contradictions) ? analysis.contradictions : [];
+  const developerRisks = Array.isArray(analysis.developerRisks) ? analysis.developerRisks : [];
   const acceptanceCriteria = Array.isArray(analysis.acceptanceCriteria)
     ? analysis.acceptanceCriteria
     : [];
@@ -43,6 +65,30 @@ export function buildBriefDocumentData(analysis, { projectName = '', projectType
       ? projectName.trim()
       : 'BriefReady Project Brief';
 
+  const localAcceptanceDrafts = [];
+  if (includeLocalAppendix && localDrafts?.acceptanceDrafts) {
+    Object.entries(localDrafts.acceptanceDrafts).forEach(([reqId, list]) => {
+      if (Array.isArray(list)) {
+        list.forEach((ac) => {
+          if (ac?.text?.trim()) {
+            localAcceptanceDrafts.push(`[${reqId}] ${ac.text.trim()}`);
+          }
+        });
+      }
+    });
+  }
+
+  const localDecisions = [];
+  if (includeLocalAppendix && localDrafts?.decisionLedger) {
+    Object.entries(localDrafts.decisionLedger).forEach(([reqId, entry]) => {
+      if (entry?.decision) {
+        localDecisions.push(
+          `[${reqId}] ${entry.decision.replace(/_/g, ' ')}${entry.rationale ? ` - ${entry.rationale}` : ''}`
+        );
+      }
+    });
+  }
+
   return {
     title,
     projectType: typeof projectType === 'string' ? projectType.trim() : '',
@@ -57,7 +103,13 @@ export function buildBriefDocumentData(analysis, { projectName = '', projectType
     completedCount,
     remainingCount,
     assumptions,
+    suggestedRequirements,
+    doNotAssume,
+    contradictions,
+    developerRisks,
     acceptanceCriteria,
+    localAcceptanceDrafts,
+    localDecisions,
   };
 }
 
@@ -71,7 +123,7 @@ export function generatePdfBytes(analysis, options = {}) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 48;
   const maxWidth = pageWidth - margin * 2;
-  let y = 52;
+  let y = 96;
 
   const ensureSpace = (needed = 24) => {
     if (y + needed > pageHeight - margin) {
@@ -101,6 +153,11 @@ export function generatePdfBytes(analysis, options = {}) {
     writeWrapped(heading, { fontSize: 13, bold: true, color: [79, 70, 229], lineHeight: 18 });
     y += 2;
   };
+
+  // Team brand lockup: supplied CODE STORM wordmark + visual emblem.
+  doc.addImage(CODE_STORM_LOCKUP_JPEG, 'JPEG', margin, 18, 176, 61, undefined, 'FAST');
+  doc.setDrawColor(226, 232, 240);
+  doc.line(margin, 87, pageWidth - margin, 87);
 
   // Title Block
   writeWrapped(data.title, { fontSize: 18, bold: true, color: [17, 24, 39], lineHeight: 24 });
@@ -189,6 +246,44 @@ export function generatePdfBytes(analysis, options = {}) {
     }
   }
 
+  if (data.suggestedRequirements.length > 0) {
+    writeSectionTitle(`AI Suggested Requirements - Not Client Confirmed (${data.suggestedRequirements.length})`);
+    for (const s of data.suggestedRequirements) {
+      writeWrapped(`[${s.id || 'S'}] ${s.title} (AI Suggestion)`, { fontSize: 10, bold: true, color: [109, 40, 217] });
+      if (s.rationale) {
+        writeWrapped(`Rationale: ${s.rationale}`, { fontSize: 9.5, indent: 12, color: [71, 85, 105] });
+      }
+    }
+  }
+
+  if (data.contradictions.length > 0) {
+    writeSectionTitle(`Detected Contradictions (${data.contradictions.length})`);
+    for (const c of data.contradictions) {
+      writeWrapped(`[${c.id || 'C'}] ${c.title || 'Conflict'}: ${c.description || ''}`, {
+        fontSize: 10,
+        bold: true,
+        color: [190, 18, 60],
+      });
+      if (c.clarificationQuestion) {
+        writeWrapped(`Clarification: ${c.clarificationQuestion}`, { fontSize: 9.5, indent: 12 });
+      }
+    }
+  }
+
+  if (data.doNotAssume.length > 0) {
+    writeSectionTitle(`Do Not Assume (${data.doNotAssume.length})`);
+    for (const item of data.doNotAssume) {
+      writeWrapped(`- ${item}`, { fontSize: 10 });
+    }
+  }
+
+  if (data.developerRisks.length > 0) {
+    writeSectionTitle(`Developer Risks (${data.developerRisks.length})`);
+    for (const rk of data.developerRisks) {
+      writeWrapped(`- [${rk.severity || 'MEDIUM'}] ${rk.title}: ${rk.detail || ''}`, { fontSize: 10 });
+    }
+  }
+
   // 10. Acceptance Criteria & Assumptions (if present)
   if (data.assumptions.length > 0) {
     writeSectionTitle(`8. Identified Assumptions (${data.assumptions.length})`);
@@ -202,6 +297,20 @@ export function generatePdfBytes(analysis, options = {}) {
     for (const item of data.acceptanceCriteria) {
       const label = typeof item === 'string' ? item : item.criterion || JSON.stringify(item);
       writeWrapped(`- ${label}`, { fontSize: 10 });
+    }
+  }
+
+  if (data.localDecisions.length > 0) {
+    writeSectionTitle(`Local Decision Ledger Drafts (${data.localDecisions.length})`);
+    for (const item of data.localDecisions) {
+      writeWrapped(`- ${item}`, { fontSize: 9.5 });
+    }
+  }
+
+  if (data.localAcceptanceDrafts.length > 0) {
+    writeSectionTitle(`Local Acceptance Criteria Drafts (${data.localAcceptanceDrafts.length})`);
+    for (const item of data.localAcceptanceDrafts) {
+      writeWrapped(`- ${item}`, { fontSize: 9.5 });
     }
   }
 
@@ -232,7 +341,18 @@ export async function generateDocxBytes(analysis, options = {}) {
       children: [new TextRun({ text: String(text ?? ''), bold, italics, size: 22 })],
     });
 
+  const brandImageBytes = getBrandLockupBytes();
   const children = [
+    new Paragraph({
+      children: [
+        new ImageRun({
+          type: 'jpg',
+          data: brandImageBytes,
+          transformation: { width: 176, height: 61 },
+        }),
+      ],
+      spacing: { after: 180 },
+    }),
     new Paragraph({
       text: data.title,
       heading: HeadingLevel.TITLE,
@@ -300,6 +420,40 @@ export async function generateDocxBytes(analysis, options = {}) {
     }
   }
 
+  if (data.suggestedRequirements.length > 0) {
+    children.push(heading(`AI Suggested Requirements — Not Client Confirmed (${data.suggestedRequirements.length})`));
+    for (const s of data.suggestedRequirements) {
+      children.push(body(`[${s.id || 'S'}] ${s.title} (AI Suggestion)`, { bold: true }));
+      if (s.rationale) {
+        children.push(body(`Rationale: ${s.rationale}`, { italics: true }));
+      }
+    }
+  }
+
+  if (data.contradictions.length > 0) {
+    children.push(heading(`Detected Contradictions (${data.contradictions.length})`));
+    for (const c of data.contradictions) {
+      children.push(body(`[${c.id || 'C'}] ${c.title || 'Conflict'}: ${c.description || ''}`, { bold: true }));
+      if (c.clarificationQuestion) {
+        children.push(body(`Clarification: ${c.clarificationQuestion}`, { italics: true }));
+      }
+    }
+  }
+
+  if (data.doNotAssume.length > 0) {
+    children.push(heading(`Do Not Assume (${data.doNotAssume.length})`));
+    for (const item of data.doNotAssume) {
+      children.push(body(`• ${item}`));
+    }
+  }
+
+  if (data.developerRisks.length > 0) {
+    children.push(heading(`Developer Risks (${data.developerRisks.length})`));
+    for (const rk of data.developerRisks) {
+      children.push(body(`• [${rk.severity || 'MEDIUM'}] ${rk.title}: ${rk.detail || ''}`));
+    }
+  }
+
   if (data.assumptions.length > 0) {
     children.push(heading(`8. Identified Assumptions (${data.assumptions.length})`));
     for (const item of data.assumptions) {
@@ -312,6 +466,20 @@ export async function generateDocxBytes(analysis, options = {}) {
     for (const item of data.acceptanceCriteria) {
       const label = typeof item === 'string' ? item : item.criterion || JSON.stringify(item);
       children.push(body(`• ${label}`));
+    }
+  }
+
+  if (data.localDecisions.length > 0) {
+    children.push(heading(`Local Decision Ledger Drafts (${data.localDecisions.length})`));
+    for (const item of data.localDecisions) {
+      children.push(body(`• ${item}`));
+    }
+  }
+
+  if (data.localAcceptanceDrafts.length > 0) {
+    children.push(heading(`Local Acceptance Criteria Drafts (${data.localAcceptanceDrafts.length})`));
+    for (const item of data.localAcceptanceDrafts) {
+      children.push(body(`• ${item}`));
     }
   }
 

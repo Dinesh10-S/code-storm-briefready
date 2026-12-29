@@ -5,14 +5,21 @@ import {
   Sparkles,
   Trash2,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { PROJECT_TYPES } from '../utils/statusConfig';
+import { MAX_REQUEST_TEXT_CHARS } from '../services/api';
 
 const SAMPLE_PROMPTS = [
   {
     label: 'Bakery website',
     projectType: 'Website',
     text: 'We run a local bakery called Sweet Crust and need a modern website before Diwali. Customers should browse cakes and pastries, check prices, and place pickup orders. Maybe online payments too, not sure yet. It must look great on phones.',
+  },
+  {
+    label: 'Contradictory brief',
+    projectType: 'Website',
+    text: 'We want a completely public website where anyone on Google can browse every page and article without signing up. Also, for security, all pages on the site must require users to log in before viewing any content.',
   },
   {
     label: 'Vague business app',
@@ -32,6 +39,7 @@ export default function RequestInput({
   projectType = 'Website',
   onProjectTypeChange,
   onSubmit,
+  onCancel,
   onClear,
   isLoading,
   validationError,
@@ -40,6 +48,8 @@ export default function RequestInput({
 }) {
   const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
   const charCount = value.length;
+  const isOverLimit = charCount > MAX_REQUEST_TEXT_CHARS;
+  const isNearLimit = charCount > MAX_REQUEST_TEXT_CHARS * 0.85;
 
   const handleKeyDown = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !isLoading) {
@@ -166,8 +176,16 @@ export default function RequestInput({
 
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div id="request-helper-text" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
-            <span className="tabular-nums">
-              {wordCount} {wordCount === 1 ? 'word' : 'words'} · {charCount} characters
+            <span
+              className={`tabular-nums ${
+                isOverLimit
+                  ? 'font-semibold text-[#E11D48]'
+                  : isNearLimit
+                    ? 'font-medium text-[#D97706]'
+                    : ''
+              }`}
+            >
+              {wordCount} {wordCount === 1 ? 'word' : 'words'} · {charCount.toLocaleString()} / {MAX_REQUEST_TEXT_CHARS.toLocaleString()} chars
             </span>
             {value.length > 0 && !isLoading && (
               <button
@@ -181,23 +199,35 @@ export default function RequestInput({
             )}
           </div>
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-indigo-400 sm:w-auto"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Analyzing Request…</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Analyze Request</span>
-              </>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            {isLoading && onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Cancel
+              </button>
             )}
-          </button>
+            <button
+              type="submit"
+              disabled={isLoading || isOverLimit}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-indigo-400 sm:w-auto"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Analyzing Request…</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>Analyze Request</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {validationError && (

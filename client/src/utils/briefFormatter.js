@@ -15,6 +15,12 @@ export function formatBriefForCopy(brief) {
   const questions = Array.isArray(brief.clientQuestions) ? brief.clientQuestions : [];
   const deliverables = Array.isArray(brief.deliverables) ? brief.deliverables : [];
   const assumptions = Array.isArray(brief.assumptions) ? brief.assumptions : [];
+  const suggestedRequirements = Array.isArray(brief.suggestedRequirements)
+    ? brief.suggestedRequirements
+    : [];
+  const doNotAssume = Array.isArray(brief.doNotAssume) ? brief.doNotAssume : [];
+  const contradictions = Array.isArray(brief.contradictions) ? brief.contradictions : [];
+  const developerRisks = Array.isArray(brief.developerRisks) ? brief.developerRisks : [];
   const acceptanceCriteria = Array.isArray(brief.acceptanceCriteria)
     ? brief.acceptanceCriteria
     : [];
@@ -59,9 +65,12 @@ export function formatBriefForCopy(brief) {
       const reason = req.reason?.trim() || 'No explanation provided.';
 
       lines.push(`- [${req.id}] ${title}`);
-      lines.push(`  Status: ${req.status}`);
+      lines.push(`  Status: ${req.status}${req.missingType ? ` (${req.missingType})` : ''}`);
       lines.push(`  Original Evidence: ${evidence}`);
       lines.push(`  Explanation: ${reason}`);
+      if (req.whyItMatters?.trim()) {
+        lines.push(`  Why It Matters: ${req.whyItMatters.trim()}`);
+      }
     });
     lines.push('');
   };
@@ -96,6 +105,45 @@ export function formatBriefForCopy(brief) {
       const statusLabel = d.done ? 'Completed' : 'Pending';
       const title = d.title?.trim() || 'Untitled deliverable';
       lines.push(`- ${marker} [${d.id}] ${title} — ${statusLabel}`);
+    });
+  }
+
+  if (suggestedRequirements.length > 0) {
+    lines.push('');
+    lines.push(`## AI Suggested Requirements — Not Client Confirmed (${suggestedRequirements.length})`);
+    suggestedRequirements.forEach((s, idx) => {
+      lines.push(`- [${s.id || `S${idx + 1}`}] ${s.title} (AI Suggestion${s.category ? ` · ${s.category}` : ''})`);
+      if (s.rationale) {
+        lines.push(`  Rationale: ${s.rationale}`);
+      }
+    });
+  }
+
+  if (contradictions.length > 0) {
+    lines.push('');
+    lines.push(`## Detected Contradictions (${contradictions.length})`);
+    contradictions.forEach((c, idx) => {
+      lines.push(`- [${c.id || `C${idx + 1}`}] ${c.title || 'Conflict'}: ${c.description || ''}`);
+      if (Array.isArray(c.conflictingStatements) && c.conflictingStatements.length > 0) {
+        lines.push(`  Conflicting Statements: ${c.conflictingStatements.map((s) => `"${s}"`).join(' vs ')}`);
+      }
+      if (c.clarificationQuestion) {
+        lines.push(`  Clarification Question: ${c.clarificationQuestion}`);
+      }
+    });
+  }
+
+  if (doNotAssume.length > 0) {
+    lines.push('');
+    lines.push(`## Do Not Assume (${doNotAssume.length})`);
+    doNotAssume.forEach((item) => lines.push(`- ${item}`));
+  }
+
+  if (developerRisks.length > 0) {
+    lines.push('');
+    lines.push(`## Developer Risks (${developerRisks.length})`);
+    developerRisks.forEach((rk, idx) => {
+      lines.push(`- [${rk.id || `RK${idx + 1}`}] ${rk.title} (${rk.severity || 'MEDIUM'}): ${rk.detail || ''}`);
     });
   }
 
@@ -186,6 +234,61 @@ export function formatReviewSummary(
     lines.push('');
     lines.push('## Overall Review Note (Local Draft)');
     lines.push(overallReviewNote.trim());
+  }
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
+ * Format a ready-to-send Client Clarification Pack containing open questions,
+ * linked requirement context, and empty client response placeholders.
+ */
+export function formatClarificationPack(
+  brief,
+  { projectName = '', questionNotes = {} } = {}
+) {
+  if (!brief) return '';
+
+  const requirements = Array.isArray(brief.requirements) ? brief.requirements : [];
+  const questions = Array.isArray(brief.clientQuestions) ? brief.clientQuestions : [];
+  const reqMap = new Map(requirements.map((r) => [r.id, r]));
+
+  const lines = [
+    `# CLIENT CLARIFICATION PACK — ${projectName?.trim() || 'BriefReady Project'}`,
+    'Prepared with BriefReady · Please reply with answers to the items below so we can finalize your project scope.',
+    '',
+    '## Project Summary',
+    brief.summary?.trim() || 'No project summary provided.',
+    '',
+    `## Clarification Questions (${questions.length})`,
+  ];
+
+  if (questions.length === 0) {
+    lines.push('- No clarification questions pending.');
+  } else {
+    questions.forEach((q, idx) => {
+      const related = Array.isArray(q.relatedRequirementIds) ? q.relatedRequirementIds : [];
+      const relatedTitles = related
+        .map((id) => {
+          const req = reqMap.get(id);
+          return req ? `${id} (${req.title} — ${req.status})` : id;
+        })
+        .join('; ');
+
+      lines.push('');
+      lines.push(`${idx + 1}. [${q.id}] ${q.question?.trim() || 'Untitled question'}`);
+      if (relatedTitles) {
+        lines.push(`   Context: ${relatedTitles}`);
+      }
+      if (q.whyItMatters || q.reason) {
+        lines.push(`   Why it matters: ${q.whyItMatters || q.reason}`);
+      }
+      const localDraftNote = questionNotes[q.id]?.trim();
+      if (localDraftNote) {
+        lines.push(`   Call Note (Local Draft): ${localDraftNote}`);
+      }
+      lines.push('   Client Answer: [Pending reply]');
+    });
   }
 
   return lines.join('\n').trim() + '\n';

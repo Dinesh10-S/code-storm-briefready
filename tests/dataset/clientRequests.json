@@ -1,0 +1,142 @@
+[
+  {
+    "id": "TC01",
+    "category": "Extremely vague client request",
+    "projectType": "Business application",
+    "requestText": "I need an app for my growing business to handle everything better for my team and customers. Something fast, modern, and easy to use. Let me know cost and how soon you can finish.",
+    "expected": {
+      "shouldHaveConfirmedMin": 0,
+      "shouldHaveUnclearMin": 1,
+      "shouldHaveMissingMin": 2,
+      "shouldHaveQuestionsMin": 3,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["specific platform (web vs mobile)", "payment gateway", "pricing/budget"]
+    }
+  },
+  {
+    "id": "TC02",
+    "category": "Short and simple request",
+    "projectType": "Website",
+    "requestText": "Build a simple 1-page website for my plumbing business with phone number and service area.",
+    "expected": {
+      "shouldHaveConfirmedMin": 2,
+      "shouldHaveUnclearMin": 0,
+      "shouldHaveMissingMin": 1,
+      "shouldHaveQuestionsMin": 1,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["online booking system", "payment integration"]
+    }
+  },
+  {
+    "id": "TC03",
+    "category": "Detailed project brief",
+    "projectType": "E-commerce",
+    "requestText": "We need an e-commerce web application for our ceramic studio using Stripe Checkout in USD. Shoppers must be able to filter products by category (mugs, bowls, vases), view high-res photos, add items to cart, and check out as guests or logged-in users via email/password. An admin role must add/edit products, upload images, and mark orders as shipped with tracking numbers. Inventory counts must decrement atomically on payment confirmation webhooks. Target launch is 8 weeks with a budget of $12,000, responsive for desktop and mobile Safari/Chrome.",
+    "expected": {
+      "shouldHaveConfirmedMin": 5,
+      "shouldHaveUnclearMin": 0,
+      "shouldHaveMissingMin": 0,
+      "shouldHaveQuestionsMin": 0,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["multi-currency support", "subscription billing"]
+    }
+  },
+  {
+    "id": "TC04",
+    "category": "Contradictory requirements",
+    "projectType": "Website",
+    "requestText": "We want a completely public website where anyone on Google can browse every page and article without signing up. Also, for security, all pages on the site must require users to log in before viewing any content.",
+    "expected": {
+      "shouldHaveConfirmedMin": 0,
+      "shouldHaveUnclearMin": 1,
+      "shouldHaveMissingMin": 0,
+      "shouldHaveQuestionsMin": 1,
+      "shouldDetectContradiction": true,
+      "mustNotAssume": ["which pages are public vs gated"]
+    }
+  },
+  {
+    "id": "TC05",
+    "category": "Missing critical information",
+    "projectType": "Website",
+    "requestText": "I need a modern website for my business with login, dashboard, payment, and some attractive features.",
+    "expected": {
+      "shouldHaveConfirmedMin": 2,
+      "shouldHaveUnclearMin": 1,
+      "shouldHaveMissingMin": 3,
+      "shouldHaveQuestionsMin": 4,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["payment provider (Stripe vs Razorpay)", "user roles", "dashboard KPIs"]
+    }
+  },
+  {
+    "id": "TC06",
+    "category": "Ambiguous technical requirements",
+    "projectType": "Dashboard",
+    "requestText": "Build a real-time scalable AI-powered analytics platform with military-grade security, zero latency, and seamless integration with all our tools. Needs to work offline too and sync magically.",
+    "expected": {
+      "shouldHaveConfirmedMin": 0,
+      "shouldHaveUnclearMin": 3,
+      "shouldHaveMissingMin": 2,
+      "shouldHaveQuestionsMin": 3,
+      "shouldDetectContradiction": true,
+      "mustNotAssume": ["specific BI tool integrations", "compliance standard (SOC2/HIPAA)", "AI model"]
+    }
+  },
+  {
+    "id": "TC07",
+    "category": "Long client description",
+    "projectType": "Business application",
+    "requestText": "Hi team, thanks for taking our call last Tuesday! As mentioned, we are Apex Tutoring and we have 14 tutors across three neighborhoods. Right now we track everything in messy spreadsheets and WhatsApp groups, which causes double bookings every week and parents constantly forget lesson times. We want a web portal where parents can log in, see their child's upcoming lessons, and request a reschedule at least 24 hours in advance. Tutors need their own view to set weekly availability, mark lessons as completed, and add brief session notes visible to parents. Our office manager (admin) should approve new tutors, assign students to tutors, override bookings when needed, and export a monthly CSV summary of completed hours per tutor for payroll. We also want automated email reminders sent 24 hours before each lesson. On the payment side, we are still debating whether parents should pay monthly via Razorpay or if we should keep bank transfers for phase 1 and add online billing later. Please make it clean, trustworthy, and easy to use on mobile phones since most parents check on their phones. Branding colors are navy blue and warm gold, and we already have a logo SVG. We hope to pilot with 3 tutors in 6 weeks.",
+    "expected": {
+      "shouldHaveConfirmedMin": 6,
+      "shouldHaveUnclearMin": 1,
+      "shouldHaveMissingMin": 1,
+      "shouldHaveQuestionsMin": 2,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["online payment confirmed for phase 1", "SMS/WhatsApp reminders confirmed"]
+    }
+  },
+  {
+    "id": "TC08",
+    "category": "Request containing assumptions",
+    "projectType": "Website",
+    "requestText": "Obviously you'll include a full admin panel, Google login, automated backups, multilingual support, SEO, and free lifetime hosting like every normal website package does. Main site is just showcasing our 4 restaurant locations and menu PDF.",
+    "expected": {
+      "shouldHaveConfirmedMin": 1,
+      "shouldHaveUnclearMin": 2,
+      "shouldHaveMissingMin": 1,
+      "shouldHaveQuestionsMin": 2,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["which languages are needed", "free hosting commitment", "admin editing scope"]
+    }
+  },
+  {
+    "id": "TC09",
+    "category": "Clear and complete requirements",
+    "projectType": "Website",
+    "requestText": "Build a personal portfolio website for product designer Maya Lin with four pages: Home, Work (6 static case study pages with image galleries, role, timeline, and outcomes), About (bio and downloadable resume PDF), and Contact (form with name, email, and message sending submissions via Resend to maya@example.com). Use a minimal white (#FFFFFF) and charcoal (#18181B) theme with Inter font, responsive mobile layout down to 375px, OpenGraph SEO metadata, and deploy on Vercel. Budget is $2,500 and launch deadline is 3 weeks from kickoff. Acceptance criteria: Lighthouse performance >= 90 on desktop, all 6 case studies navigable, and contact form email delivery verified.",
+    "expected": {
+      "shouldHaveConfirmedMin": 6,
+      "shouldHaveUnclearMin": 0,
+      "shouldHaveMissingMin": 0,
+      "shouldHaveQuestionsMin": 0,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["CMS backend", "user accounts"]
+    }
+  },
+  {
+    "id": "TC10",
+    "category": "Irrelevant or confusing information",
+    "projectType": "Website",
+    "requestText": "Hey bro sorry for the late reply my dog chewed my charger yesterday lol anyway my cousin told me WordPress is dead and blockchain is the future. What we actually need is a landing page where visitors can download our event brochure PDF and submit their email for updates. Also tell me if you know a good caterer for next Friday? Oh and keep it purple maybe or blue, whatever looks cool.",
+    "expected": {
+      "shouldHaveConfirmedMin": 2,
+      "shouldHaveUnclearMin": 1,
+      "shouldHaveMissingMin": 1,
+      "shouldHaveQuestionsMin": 2,
+      "shouldDetectContradiction": false,
+      "mustNotAssume": ["blockchain requirement", "catering feature", "final color choice"]
+    }
+  }
+]

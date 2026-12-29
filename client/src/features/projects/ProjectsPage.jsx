@@ -39,6 +39,7 @@ export default function ProjectsPage({
   analysis,
   projectType,
   counts,
+  persistenceStatus = { state: 'checking', message: 'Checking PostgreSQL availability…' },
   onSaveProject,
   onOpenProject,
   onRenameProject,
@@ -72,7 +73,7 @@ export default function ProjectsPage({
       setNewProjectName(saved.name);
       setSaveFeedback({
         type: 'success',
-        text: `Saved "${saved.name}" on this device.`,
+        text: `Saved "${saved.name}" to the browser recovery copy. PostgreSQL synchronization runs automatically when available.`,
       });
     } catch (err) {
       setSaveFeedback({
@@ -102,7 +103,7 @@ export default function ProjectsPage({
       setNewProjectName(saved.name);
       setSaveFeedback({
         type: 'success',
-        text: `Saved new project "${saved.name}" on this device.`,
+        text: `Saved new project "${saved.name}" to the browser recovery copy. PostgreSQL synchronization runs automatically when available.`,
       });
     } catch (err) {
       setSaveFeedback({
@@ -120,7 +121,7 @@ export default function ProjectsPage({
       setRenameValue('');
       setSaveFeedback({
         type: 'success',
-        text: 'Project renamed on this device.',
+        text: 'Project renamed in the browser recovery copy. PostgreSQL synchronization runs automatically when available.',
       });
     } catch (err) {
       setSaveFeedback({
@@ -136,13 +137,13 @@ export default function ProjectsPage({
     setConfirmDeleteId(null);
     setSaveFeedback({
       type: 'success',
-      text: `Deleted local project "${target?.name || 'Project'}".`,
+      text: `Deleted project "${target?.name || 'Project'}" locally; any pending server deletion will retry when connected.`,
     });
   };
 
   return (
     <div className="space-y-6">
-      {/* Honest Local Storage Banner */}
+      {/* Honest local recovery + live PostgreSQL sync status */}
       <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5]">
@@ -151,12 +152,14 @@ export default function ProjectsPage({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-bold text-[#111827]">
-                Local Project Workspace
+                {persistenceStatus.state === 'synced' ? 'PostgreSQL Project Workspace' : 'Project Workspace'}
               </h2>
-              <Badge tone="indigo">Saved on this device</Badge>
+              <Badge tone={persistenceStatus.state === 'synced' ? 'confirmed' : persistenceStatus.state === 'error' ? 'missing' : persistenceStatus.state === 'syncing' ? 'violet' : 'indigo'}>
+                {persistenceStatus.state === 'checking' ? 'Checking database' : persistenceStatus.state === 'syncing' ? 'Synchronizing' : persistenceStatus.state === 'synced' ? 'PostgreSQL synced' : persistenceStatus.state === 'offline' ? 'Offline · local backup' : persistenceStatus.state === 'error' ? 'Sync needs attention' : 'Local backup active'}
+              </Badge>
             </div>
             <p className="mt-0.5 text-xs text-[#64748B]">
-              Projects are persisted in your browser&apos;s local storage until server persistence is implemented. They are private to this browser and not shared across other users or devices.
+              {persistenceStatus.message} Browser storage remains a recovery copy. This anonymous workspace is not an authenticated multi-user sharing system.
             </p>
           </div>
         </div>
@@ -263,7 +266,7 @@ export default function ProjectsPage({
           <h3 className="text-base font-bold text-[#111827]">
             Saved Projects ({projects.length})
           </h3>
-          <span className="text-xs text-[#64748B]">Stored locally on this device</span>
+          <span className="text-xs text-[#64748B]">{persistenceStatus.state === 'synced' ? 'PostgreSQL mirror + browser recovery copies' : 'Browser recovery copies · server sync pending or unavailable'}</span>
         </div>
 
         {projects.length === 0 ? (
@@ -301,7 +304,7 @@ export default function ProjectsPage({
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone="neutral">Saved on this device</Badge>
+                        <Badge tone={persistenceStatus.state === 'synced' ? 'confirmed' : 'neutral'}>{persistenceStatus.state === 'synced' ? 'PostgreSQL mirror' : 'Browser recovery'}</Badge>
                         <Badge tone="indigo">{proj.projectType}</Badge>
                         {isActive && <Badge tone="confirmed">Currently Open</Badge>}
                       </div>
