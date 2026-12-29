@@ -28,3 +28,189 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* -------------------------------------------------------------
+   BriefReady motion system — restrained, accessible and responsive
+   ------------------------------------------------------------- */
+:root {
+  --scroll-progress: 0%;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  scroll-padding-top: 6rem;
+}
+
+.motion-scroll-progress {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 100;
+  width: 100%;
+  height: 3px;
+  pointer-events: none;
+  background: transparent;
+}
+
+.motion-scroll-progress span {
+  display: block;
+  width: var(--scroll-progress);
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, #06b6d4 0%, #4f46e5 52%, #a855f7 100%);
+  box-shadow: 0 0 12px rgb(79 70 229 / 28%);
+  transition: width 80ms linear;
+}
+
+.ambient-bubbles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.ambient-bubble {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  filter: blur(2px);
+  opacity: 0.26;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.ambient-bubble-one {
+  top: 9%;
+  left: 24%;
+  width: 190px;
+  height: 190px;
+  background: radial-gradient(circle at 35% 35%, rgb(34 211 238 / 32%), rgb(99 102 241 / 9%) 68%, transparent 72%);
+  animation: bubble-drift-one 21s ease-in-out infinite alternate;
+}
+
+.ambient-bubble-two {
+  top: 38%;
+  right: 4%;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle at 35% 35%, rgb(167 139 250 / 23%), rgb(79 70 229 / 7%) 68%, transparent 72%);
+  animation: bubble-drift-two 26s ease-in-out infinite alternate;
+}
+
+.ambient-bubble-three {
+  bottom: 4%;
+  left: 34%;
+  width: 230px;
+  height: 230px;
+  background: radial-gradient(circle at 40% 40%, rgb(6 182 212 / 18%), rgb(129 140 248 / 7%) 66%, transparent 72%);
+  animation: bubble-drift-three 24s ease-in-out infinite alternate;
+}
+
+.ambient-bubble-four {
+  top: 72%;
+  right: 32%;
+  width: 110px;
+  height: 110px;
+  background: radial-gradient(circle at 35% 35%, rgb(192 132 252 / 22%), transparent 72%);
+  animation: bubble-drift-one 18s ease-in-out infinite alternate-reverse;
+}
+
+.page-transition {
+  transform-origin: 50% 12%;
+  animation: page-settle 440ms var(--motion-ease) both;
+}
+
+.motion-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.992);
+  transition:
+    opacity 580ms var(--motion-ease),
+    transform 680ms var(--motion-ease),
+    box-shadow 260ms var(--motion-ease),
+    border-color 260ms ease;
+}
+
+.motion-reveal.motion-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.motion-card {
+  transform: perspective(1100px) translateZ(0);
+  transform-style: preserve-3d;
+  transition:
+    transform 280ms var(--motion-ease),
+    box-shadow 280ms var(--motion-ease),
+    border-color 280ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .motion-card:hover {
+    transform: perspective(1100px) rotateX(0.65deg) rotateY(-0.65deg) translate3d(0, -3px, 0);
+    box-shadow: 0 16px 36px rgb(15 23 42 / 7%);
+    border-color: rgb(129 140 248 / 42%);
+  }
+
+  .motion-tilt:hover {
+    transform: perspective(500px) rotateY(-7deg) rotateX(4deg) translateY(-1px);
+  }
+
+  .motion-icon {
+    transition: transform 360ms var(--motion-ease), color 220ms ease;
+  }
+
+  button:hover .motion-icon,
+  a:hover .motion-icon {
+    transform: rotate(-9deg) scale(1.08);
+  }
+
+  .brand-emblem-shell {
+    transition: transform 420ms var(--motion-ease), box-shadow 320ms ease;
+  }
+
+  .brand-emblem-shell:hover {
+    transform: perspective(450px) rotateY(12deg) rotateX(5deg);
+    box-shadow: 0 8px 22px rgb(79 70 229 / 15%);
+  }
+}
+
+@keyframes page-settle {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.997); filter: blur(2px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+
+@keyframes bubble-drift-one {
+  0% { transform: translate3d(-9px, 5px, 0) scale(0.96); }
+  50% { transform: translate3d(16px, -24px, 0) scale(1.06); }
+  100% { transform: translate3d(-4px, 16px, 0) scale(1); }
+}
+
+@keyframes bubble-drift-two {
+  0% { transform: translate3d(4px, 10px, 0) scale(1); }
+  50% { transform: translate3d(-22px, 18px, 0) scale(0.94); }
+  100% { transform: translate3d(14px, -17px, 0) scale(1.08); }
+}
+
+@keyframes bubble-drift-three {
+  0% { transform: translate3d(0, 0, 0) scale(0.94); }
+  100% { transform: translate3d(20px, -26px, 0) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  .ambient-bubbles { display: none; }
+  .motion-reveal { opacity: 1; transform: none; }
+}
+
+@media (max-width: 640px) {
+  .ambient-bubble-one { width: 120px; height: 120px; }
+  .ambient-bubble-two { width: 170px; height: 170px; }
+  .ambient-bubble-three { width: 145px; height: 145px; }
+}

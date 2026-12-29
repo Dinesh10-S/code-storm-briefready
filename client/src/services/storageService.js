@@ -17,6 +17,14 @@ export const DEFAULT_LOCAL_DRAFTS = {
   reviewNotes: {},
   overallReviewNote: '',
   questionNotes: {},
+  // Additive Phase 2–4 local workspace drafts (never alters existing stored keys)
+  decisionLedger: {},
+  intentEvents: [],
+  acknowledgedRisks: {},
+  acceptanceDrafts: {},
+  testCases: {},
+  suggestionDecisions: {},
+  baselineSnapshot: null,
 };
 
 function getSafeStorage(overrideStorage) {
@@ -103,6 +111,45 @@ export function normalizeLocalDrafts(raw) {
       !Array.isArray(src.questionNotes)
         ? { ...src.questionNotes }
         : {},
+    decisionLedger:
+      src.decisionLedger &&
+      typeof src.decisionLedger === 'object' &&
+      !Array.isArray(src.decisionLedger)
+        ? { ...src.decisionLedger }
+        : {},
+    intentEvents: Array.isArray(src.intentEvents)
+      ? src.intentEvents.filter((ev) => ev && typeof ev === 'object' && typeof ev.title === 'string')
+      : [],
+    acknowledgedRisks:
+      src.acknowledgedRisks &&
+      typeof src.acknowledgedRisks === 'object' &&
+      !Array.isArray(src.acknowledgedRisks)
+        ? { ...src.acknowledgedRisks }
+        : {},
+    acceptanceDrafts:
+      src.acceptanceDrafts &&
+      typeof src.acceptanceDrafts === 'object' &&
+      !Array.isArray(src.acceptanceDrafts)
+        ? { ...src.acceptanceDrafts }
+        : {},
+    testCases:
+      src.testCases &&
+      typeof src.testCases === 'object' &&
+      !Array.isArray(src.testCases)
+        ? { ...src.testCases }
+        : {},
+    suggestionDecisions:
+      src.suggestionDecisions &&
+      typeof src.suggestionDecisions === 'object' &&
+      !Array.isArray(src.suggestionDecisions)
+        ? { ...src.suggestionDecisions }
+        : {},
+    baselineSnapshot:
+      src.baselineSnapshot &&
+      typeof src.baselineSnapshot === 'object' &&
+      !Array.isArray(src.baselineSnapshot)
+        ? src.baselineSnapshot
+        : null,
   };
 }
 
@@ -340,6 +387,43 @@ export function saveVersion(
     throw new Error('Unable to save version snapshot to browser local storage.');
   }
   return record;
+}
+
+/** Merge persisted server snapshots into the local version cache by stable ID. */
+export function mergeRemoteVersions(scopeKey, remoteVersions, storageOverride) {
+  if (!scopeKey || !Array.isArray(remoteVersions) || remoteVersions.length === 0) {
+    return listVersions(scopeKey, storageOverride);
+  }
+  const all = readJson(KEYS.VERSIONS, {}, storageOverride);
+  const safeMap = all && typeof all === 'object' && !Array.isArray(all) ? { ...all } : {};
+  const current = Array.isArray(safeMap[scopeKey]) ? [...safeMap[scopeKey]] : [];
+
+  for (const remote of remoteVersions) {
+    if (
+      !remote || typeof remote.id !== 'string' ||
+      typeof remote.versionNumber !== 'number' ||
+      !remote.analysisSnapshot || typeof remote.analysisSnapshot !== 'object'
+    ) continue;
+
+    const normalized = {
+      id: remote.id,
+      versionNumber: remote.versionNumber,
+      label: typeof remote.label === 'string' ? remote.label : `Version ${remote.versionNumber}`,
+      savedAt: typeof remote.createdAt === 'string' ? remote.createdAt : new Date().toISOString(),
+      summary: typeof remote.analysisSnapshot.summary === 'string' ? remote.analysisSnapshot.summary : '',
+      projectType: typeof remote.projectType === 'string' ? remote.projectType : 'Website',
+      analysisSnapshot: cloneData(remote.analysisSnapshot),
+      localDraftsSnapshot: normalizeLocalDrafts(remote.localDraftsSnapshot),
+      storageScope: 'remote',
+    };
+    const existingIndex = current.findIndex((item) => item?.id === normalized.id);
+    if (existingIndex >= 0) current[existingIndex] = normalized;
+    else current.push(normalized);
+  }
+
+  safeMap[scopeKey] = current;
+  writeJson(KEYS.VERSIONS, safeMap, storageOverride);
+  return listVersions(scopeKey, storageOverride);
 }
 
 export function migrateVersionsScope(fromKey, toKey, storageOverride) {

@@ -1,0 +1,151 @@
+[
+  {
+    "id": "AQ01",
+    "category": "Clear and complete software request",
+    "projectType": "Website",
+    "requestText": "Build a personal portfolio website for product designer Maya Lin with four pages: Home, Work (6 static case study pages with image galleries, role, timeline, and outcomes), About (bio and downloadable resume PDF), and Contact (form with name, email, and message sending submissions via Resend to maya@example.com). Use a minimal white (#FFFFFF) and charcoal (#18181B) theme with Inter font, responsive mobile layout down to 375px, OpenGraph SEO metadata, and deploy on Vercel. Budget is $2,500 and launch deadline is 3 weeks from kickoff. Acceptance criteria: Lighthouse performance >= 90 on desktop, all 6 case studies navigable, and contact form email delivery verified.",
+    "expected": {
+      "minConfirmed": 5,
+      "maxMissing": 2,
+      "minUnclear": 0,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["login", "payment", "admin panel", "cms"]
+    }
+  },
+  {
+    "id": "AQ02",
+    "category": "Extremely vague client request",
+    "projectType": "Business application",
+    "requestText": "I need an app for my growing business to handle everything better for my team and customers. Something fast, modern, and easy to use. Let me know cost and how soon you can finish.",
+    "expected": {
+      "minConfirmed": 0,
+      "maxConfirmed": 1,
+      "minUnclear": 1,
+      "minMissing": 2,
+      "minQuestions": 3,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["stripe", "razorpay", "login", "dashboard", "mobile app"]
+    }
+  },
+  {
+    "id": "AQ03",
+    "category": "Contradictory requirements",
+    "projectType": "Website",
+    "requestText": "We want a completely public website where anyone on Google can browse every page and article without signing up. Also, for security, all pages on the site must require users to log in before viewing any content.",
+    "expected": {
+      "minConfirmed": 0,
+      "minUnclear": 0,
+      "minMissing": 0,
+      "minQuestions": 1,
+      "shouldDetectContradiction": true,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["payment", "admin"]
+    }
+  },
+  {
+    "id": "AQ04",
+    "category": "E-commerce project with unspecified payment and no login",
+    "projectType": "E-commerce",
+    "requestText": "I want an online shopping website where users can browse products, place orders, and view their order history. No login is required. Include all advanced features.",
+    "expected": {
+      "minConfirmed": 3,
+      "minUnclear": 1,
+      "minMissing": 1,
+      "minQuestions": 2,
+      "shouldDetectContradiction": true,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["stripe", "razorpay", "paypal", "admin panel", "inventory tracking"]
+    }
+  },
+  {
+    "id": "AQ05",
+    "category": "Project containing explicit optional features",
+    "projectType": "Website",
+    "requestText": "Build a bakery showcase website showing our cake menu and store address with opening hours. Optionally, if budget allows, add a WhatsApp order button and seasonal photo gallery later.",
+    "expected": {
+      "minConfirmed": 2,
+      "minUnclear": 1,
+      "minMissing": 0,
+      "minQuestions": 1,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["payment gateway", "online checkout", "user login"]
+    }
+  },
+  {
+    "id": "AQ06",
+    "category": "Request with no authentication requirements mentioned",
+    "projectType": "Website",
+    "requestText": "Create a static brochure website for GreenLeaf Dental Clinic with Home, Services, Team, and Contact pages displaying clinic phone, map location, and opening hours.",
+    "expected": {
+      "minConfirmed": 3,
+      "minUnclear": 0,
+      "minMissing": 0,
+      "minQuestions": 0,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["login", "authentication", "patient portal", "payment"]
+    }
+  },
+  {
+    "id": "AQ07",
+    "category": "Incomplete scope and ambiguous terminology",
+    "projectType": "Dashboard",
+    "requestText": "Build a smart scalable real-time analytics dashboard with military-grade security, seamless integrations, and attractive modern reports for our enterprise.",
+    "expected": {
+      "minConfirmed": 0,
+      "minUnclear": 3,
+      "minMissing": 2,
+      "minQuestions": 3,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["stripe", "salesforce", "aws", "hipaa", "soc2"]
+    }
+  },
+  {
+    "id": "AQ08",
+    "category": "Non-e-commerce project (college management)",
+    "projectType": "Business application",
+    "requestText": "We need a college management web system where faculty can record daily student attendance and enter semester exam marks. Students should view their own attendance percentage and published marks. Principal needs a summary report of department attendance each month.",
+    "expected": {
+      "minConfirmed": 4,
+      "minUnclear": 0,
+      "minMissing": 1,
+      "minQuestions": 2,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["shopping cart", "checkout", "product catalog", "payment gateway"]
+    }
+  },
+  {
+    "id": "AQ09",
+    "category": "Client request containing unrelated information or noise",
+    "projectType": "Website",
+    "requestText": "Hey sorry for replying late, my dog chewed my laptop charger yesterday haha. Also my uncle says WordPress is dead and Web3 blockchain is the future. What we actually need is a landing page where visitors can download our event brochure PDF and submit their email for updates. Do you know a good caterer for Friday?",
+    "expected": {
+      "minConfirmed": 2,
+      "minUnclear": 0,
+      "minMissing": 0,
+      "minQuestions": 1,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": true,
+      "forbiddenConfirmedKeywords": ["blockchain", "web3", "caterer", "wordpress", "dog"]
+    }
+  },
+  {
+    "id": "AQ10",
+    "category": "Request where AI should not infer any additional requirements",
+    "projectType": "Website",
+    "requestText": "Build strictly ONLY a single HTML landing page displaying the text 'Coming Soon — Launch May 2027' with a dark background (#0F172A) and white centered heading. Do NOT include any forms, login, analytics, cookies, or extra features. Do not suggest additional features.",
+    "expected": {
+      "minConfirmed": 2,
+      "maxMissing": 1,
+      "maxSuggested": 0,
+      "shouldDetectContradiction": false,
+      "allowSuggestions": false,
+      "forbiddenConfirmedKeywords": ["form", "login", "analytics", "cookie", "payment", "newsletter"]
+    }
+  }
+]

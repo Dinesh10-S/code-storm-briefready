@@ -10,6 +10,7 @@ import {
   listVersions,
   saveVersion,
   migrateVersionsScope,
+  mergeRemoteVersions,
   STORAGE_KEYS,
 } from './storageService.js';
 import {
@@ -69,6 +70,43 @@ const SAMPLE_ANALYSIS = {
   assumptions: ['Client will supply cake photography.'],
   acceptanceCriteria: ['Catalog loads under 2 seconds on mobile.'],
 };
+
+
+test('mergeRemoteVersions merges server checkpoints by stable ID without duplicating entries', () => {
+  const storage = createMemoryStorage();
+  const local = saveVersion('proj_remote', {
+    label: 'Local checkpoint',
+    analysis: SAMPLE_ANALYSIS,
+    projectType: 'Website',
+    localDrafts: {},
+  }, storage);
+
+  const merged = mergeRemoteVersions('proj_remote', [
+    {
+      id: local.id,
+      versionNumber: local.versionNumber,
+      label: 'Server checkpoint',
+      createdAt: '2026-12-29T00:00:00.000Z',
+      projectType: 'E-commerce',
+      analysisSnapshot: { ...SAMPLE_ANALYSIS, summary: 'Remote snapshot' },
+      localDraftsSnapshot: { reviewDecisions: { R1: 'ACCEPTED' } },
+    },
+    {
+      id: 'ver_remote_2',
+      versionNumber: 2,
+      label: 'Second checkpoint',
+      createdAt: '2026-12-29T01:00:00.000Z',
+      projectType: 'Website',
+      analysisSnapshot: SAMPLE_ANALYSIS,
+      localDraftsSnapshot: {},
+    },
+  ], storage);
+
+  assert.equal(merged.length, 2);
+  assert.equal(merged.find((item) => item.id === local.id).label, 'Server checkpoint');
+  assert.equal(merged.find((item) => item.id === local.id).analysisSnapshot.summary, 'Remote snapshot');
+  assert.equal(merged.find((item) => item.id === 'ver_remote_2').storageScope, 'remote');
+});
 
 test('storageService handles malformed localStorage data safely', () => {
   const corruptStorage = createMemoryStorage({
@@ -186,6 +224,7 @@ test('generatePdfBytes produces valid %PDF- bytes containing all brief sections'
   assert.match(fullText, /sell cakes/);
   assert.match(fullText, /Storefront UI/);
   assert.match(fullText, /Client will supply cake photography/);
+  assert.match(fullText, /\/Subtype\s*\/Image/);
 });
 
 test('generateDocxBytes produces valid PK ZIP OOXML bytes containing edited brief content', async () => {
@@ -206,6 +245,7 @@ test('generateDocxBytes produces valid PK ZIP OOXML bytes containing edited brie
 
   const latinText = new TextDecoder('latin1').decode(bytes);
   assert.match(latinText, /word\/document\.xml/);
+  assert.match(latinText, /word\/media\/[^\s]+\.(?:jpg|jpeg)/);
 });
 
 test('formatReviewSummary builds a clearly labelled local review draft summary', () => {

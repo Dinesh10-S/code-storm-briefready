@@ -16,7 +16,17 @@ import VersionHistoryPage from './features/version-history/VersionHistoryPage.js
 import ClientReviewPage from './features/client-review/ClientReviewPage.jsx';
 import ExportPage from './features/export/ExportPage.jsx';
 import SettingsPage from './features/settings/SettingsPage.jsx';
-import { analyzeRequest } from './services/api.js';
+import DecisionLedgerPage from './features/decisions/DecisionLedgerPage.jsx';
+import ScopeIntelligencePage from './features/scope-intelligence/ScopeIntelligencePage.jsx';
+import DeveloperReadinessPage from './features/developer-readiness/DeveloperReadinessPage.jsx';
+import { computeWorkflowProgress } from './utils/workflowHelpers.js';
+import { analyzeRequest, checkBackendHealth } from './services/api.js';
+import {
+  listRemoteProjects,
+  listRemoteVersions,
+  createRemoteVersion,
+} from './services/persistenceApi.js';
+import { deleteRemoteProjectWithRetry, flushPendingRemoteDeletions, syncRemoteProject } from './services/persistenceSync.js';
 import {
   DEFAULT_LOCAL_DRAFTS,
   cloneData,
@@ -27,6 +37,7 @@ import {
   listVersions,
   loadActiveSession,
   migrateVersionsScope,
+  mergeRemoteVersions,
   normalizeLocalDrafts,
   renameProject,
   saveActiveSession,
@@ -87,7 +98,22 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [apiError, setApiError] = useState('');
+  const [undoStack, setUndoStack] = useState([]);
+  const [lastSavedAt, setLastSavedAt] = useState(initialSession?.updatedAt || null);
+  const [persistenceStatus, setPersistenceStatus] = useState({
+    state: 'checking',
+    message: 'Checking PostgreSQL availability…',
+  });
+  const [recoveredNotice, setRecoveredNotice] = useState(() =>
+    initialSession?.analysis
+      ? `Recovered previous local session${
+          initialSession.activeProjectName ? ` (${initialSession.activeProjectName})` : ''
+        } from browser storage.`
+      : ''
+  );
   const abortControllerRef = useRef(null);
+  const lastUndoAtRef = useRef(0);
+  const persistenceReadyRef = useRef(false);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -97,9 +123,89 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
+  // Reconcile the browser's local project cache with the shared PostgreSQL workspace.
+  // Local edits remain available offline; remote snapshots are merged only when newer.
+  useEffect(() => {
+    let active = true;
+    // Check database readiness before calling persistence endpoints. This avoids a burst
+    // of predictable 503 responses while the app is intentionally running local-only.
+    checkBackendHealth()
+      .then((health) => {
+        if (!active) return null;
+        persistenceReadyRef.current = Boolean(health.reachable && health.persistenceReady);
+        if (!health.reachable) {
+          setPersistenceStatus({ state: 'offline', message: 'Backend unavailable. Browser recovery storage is active.' });
+          return null;
+        }
+        if (!persistenceReadyRef.current) {
+          setPersistenceStatus({ state: 'local-only', message: 'PostgreSQL is not ready. Projects remain in browser recovery storage.' });
+          return null;
+        }
+        setPersistenceStatus({ state: 'syncing', message: 'PostgreSQL is ready. Synchronizing this browser workspace…' });
+        return flushPendingRemoteDeletions()
+          .then((pendingDeletions) => listRemoteProjects().then((result) => ({ result, pendingDeletions })));
+      })
+      .then(async (payload) => {
+        if (!active || !payload) return;
+        const { result: { projects: remoteProjects = [] }, pendingDeletions } = payload;
+        if (!Array.isArray(remoteProjects)) throw new Error('Workspace API returned an invalid projects list.');
+        const localProjects = listProjects();
+        const remoteIds = new Set();
+        const syncJobs = [];
+
+        for (const remote of remoteProjects) {
+          if (!remote?.id || !remote?.name || pendingDeletions.has(remote.id)) continue;
+          remoteIds.add(remote.id);
+          const local = localProjects.find((item) => item.id === remote.id);
+          const localUpdated = local ? Date.parse(local.updatedAt || '') || 0 : 0;
+          const remoteUpdated = Date.parse(remote.updatedAt || '') || 0;
+
+          if (!local || remoteUpdated > localUpdated) {
+            saveProject({
+              id: remote.id,
+              name: remote.name,
+              projectType: remote.projectType || 'Website',
+              requestText: remote.requestText || '',
+              analysis: remote.analysis || null,
+              localDrafts: remote.localDrafts || DEFAULT_LOCAL_DRAFTS,
+            });
+          } else {
+            syncJobs.push(syncRemoteProject(local));
+          }
+          listRemoteVersions(remote.id)
+            .then(({ versions: remoteVersions = [] }) => {
+              const merged = mergeRemoteVersions(remote.id, remoteVersions);
+              if (active && activeProjectId === remote.id) setVersions(merged);
+            })
+            .catch(() => {});
+        }
+
+        for (const local of localProjects) {
+          if (!remoteIds.has(local.id)) syncJobs.push(syncRemoteProject(local));
+        }
+
+        const syncResults = await Promise.allSettled(syncJobs);
+        if (!active) return;
+        setProjects(listProjects());
+        const failures = syncResults.filter((result) => result.status === 'rejected').length;
+        setPersistenceStatus(failures
+          ? { state: 'error', message: `${failures} project sync operation(s) failed. Browser recovery copies remain available; check the server logs.` }
+          : { state: 'synced', message: 'PostgreSQL is connected. Project snapshots and supported review drafts are synchronized.' });
+      })
+      .catch((error) => {
+        persistenceReadyRef.current = false;
+        if (active) setPersistenceStatus({
+          state: 'error',
+          message: error?.message || 'PostgreSQL synchronization failed. Browser recovery storage remains active.',
+        });
+      });
+
+    return () => { active = false; };
+  }, []);
+
   // Persist current active working draft so browser refresh never loses edits
   useEffect(() => {
-    saveActiveSession({
+    const ok = saveActiveSession({
       activeProjectId,
       activeProjectName,
       projectType,
@@ -107,11 +213,14 @@ export default function App() {
       analysis,
       localDrafts,
     });
+    if (ok) {
+      setLastSavedAt(new Date().toISOString());
+    }
   }, [activeProjectId, activeProjectName, projectType, requestText, analysis, localDrafts]);
 
   // Keep currently open saved project synchronized with active edits (without touching separate saved versions)
   useEffect(() => {
-    if (!activeProjectId || !activeProjectName) return;
+    if (!activeProjectId || !activeProjectName || !persistenceReadyRef.current) return;
     try {
       const existing = getProjectById(activeProjectId);
       if (!existing) return;
@@ -126,6 +235,16 @@ export default function App() {
       setProjects((prev) =>
         prev.map((p) => (p.id === updated.id ? updated : p))
       );
+      const syncTimer = setTimeout(() => {
+        setPersistenceStatus({ state: 'syncing', message: 'Saving the active project to PostgreSQL…' });
+        syncRemoteProject(updated)
+          .then(() => setPersistenceStatus({ state: 'synced', message: 'Active project synchronized to PostgreSQL.' }))
+          .catch((error) => setPersistenceStatus({
+            state: 'error',
+            message: error?.message || 'Project sync failed. The browser recovery copy is still saved.',
+          }));
+      }, 500);
+      return () => clearTimeout(syncTimer);
     } catch {
       // ignore storage errors cleanly
     }
@@ -184,6 +303,53 @@ export default function App() {
     setSearchQuery('');
     setValidationError('');
     setApiError('');
+    setUndoStack([]);
+  };
+
+  const pushUndoSnapshot = (currentAnalysis, { throttleMs = 0 } = {}) => {
+    if (!currentAnalysis) return;
+    const now = Date.now();
+    if (throttleMs > 0 && now - lastUndoAtRef.current < throttleMs) {
+      return;
+    }
+    lastUndoAtRef.current = now;
+    setUndoStack((prev) => [cloneData(currentAnalysis), ...prev].slice(0, 20));
+  };
+
+  const handleUndo = () => {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const [latest, ...rest] = prev;
+      setAnalysis(latest);
+      return rest;
+    });
+  };
+
+  // Wire Ctrl+Z / Cmd+Z keyboard shortcut when not typing inside a form field
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== 'z') {
+        return;
+      }
+      const tag = event.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) {
+        return;
+      }
+      if (undoStack.length > 0) {
+        event.preventDefault();
+        handleUndo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undoStack.length]);
+
+  const handleCancelAnalyze = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsLoading(false);
   };
 
   const handleAnalyze = async () => {
@@ -206,9 +372,24 @@ export default function App() {
 
     setIsLoading(true);
     try {
-      const result = await analyzeRequest(trimmed, { signal: controller.signal });
+      const result = await analyzeRequest(trimmed, {
+        signal: controller.signal,
+        projectType,
+      });
+      const freshDrafts = normalizeLocalDrafts(DEFAULT_LOCAL_DRAFTS);
+      freshDrafts.baselineSnapshot = cloneData(result);
+      freshDrafts.intentEvents = [
+        {
+          id: createStableId('ev'),
+          kind: 'Analysis Completed',
+          title: `Analyzed request (${result.requirements?.length || 0} requirements)`,
+          detail: result.summary || '',
+          timestamp: new Date().toISOString(),
+        },
+      ];
       setAnalysis(result);
-      setLocalDrafts(normalizeLocalDrafts(DEFAULT_LOCAL_DRAFTS));
+      setLocalDrafts(freshDrafts);
+      setUndoStack([]);
       setActiveFilter('ALL');
       setSearchQuery('');
     } catch (err) {
@@ -228,12 +409,17 @@ export default function App() {
 
   // Editing handlers — never modify status, evidence, or originalRequest
   const handleUpdateSummary = (nextSummary) => {
-    setAnalysis((prev) => (prev ? { ...prev, summary: nextSummary } : prev));
+    setAnalysis((prev) => {
+      if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
+      return { ...prev, summary: nextSummary };
+    });
   };
 
   const handleUpdateRequirement = (id, patch) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
       return {
         ...prev,
         requirements: prev.requirements.map((req) => {
@@ -253,6 +439,7 @@ export default function App() {
   const handleUpdateQuestion = (id, nextQuestionText) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
       return {
         ...prev,
         clientQuestions: prev.clientQuestions.map((q) =>
@@ -265,6 +452,7 @@ export default function App() {
   const handleToggleDeliverable = (id) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev);
       return {
         ...prev,
         deliverables: prev.deliverables.map((d) =>
@@ -277,6 +465,7 @@ export default function App() {
   const handleUpdateDeliverableTitle = (id, nextTitle) => {
     setAnalysis((prev) => {
       if (!prev) return prev;
+      pushUndoSnapshot(prev, { throttleMs: 800 });
       return {
         ...prev,
         deliverables: prev.deliverables.map((d) =>
@@ -318,8 +507,17 @@ export default function App() {
     setAnalysis(cloneData(found.analysis));
     setLocalDrafts(normalizeLocalDrafts(found.localDrafts));
     setVersions(listVersions(found.id));
+    if (persistenceReadyRef.current) {
+      listRemoteVersions(found.id)
+        .then(({ versions: remoteVersions = [] }) => {
+          const merged = mergeRemoteVersions(found.id, remoteVersions);
+          if (activeProjectId === found.id) setVersions(merged);
+        })
+        .catch(() => {});
+    }
     setValidationError('');
     setApiError('');
+    setUndoStack([]);
     setActiveFilter('ALL');
     setSearchQuery('');
   };
@@ -329,6 +527,14 @@ export default function App() {
     setProjects(listProjects());
     if (activeProjectId === projectId) {
       setActiveProjectName(updated.name);
+    } else if (persistenceReadyRef.current) {
+      setPersistenceStatus({ state: 'syncing', message: 'Saving the renamed project to PostgreSQL…' });
+      syncRemoteProject(updated)
+        .then(() => setPersistenceStatus({ state: 'synced', message: 'Renamed project synchronized to PostgreSQL.' }))
+        .catch((error) => setPersistenceStatus({
+          state: 'error',
+          message: error?.message || 'Rename sync failed. The browser recovery copy is still saved.',
+        }));
     }
     return updated;
   };
@@ -336,6 +542,11 @@ export default function App() {
   const handleDeleteProject = (projectId) => {
     const nextList = deleteProject(projectId);
     setProjects(nextList);
+    if (persistenceReadyRef.current) {
+      deleteRemoteProjectWithRetry(projectId).catch(() => {
+        // The helper records a local tombstone so startup can retry remote cleanup.
+      });
+    }
     if (activeProjectId === projectId) {
       setActiveProjectId(null);
       setActiveProjectName('');
@@ -421,6 +632,23 @@ export default function App() {
     }));
   };
 
+  // Local AI Suggestion triage (ACCEPT | CLARIFY | REJECT) — never mutates AI CONFIRMED classifications
+  const handleSetSuggestionDecision = (suggestionId, decision) => {
+    setLocalDrafts((prev) => {
+      const current = prev.suggestionDecisions?.[suggestionId] || '';
+      const next = { ...(prev.suggestionDecisions || {}) };
+      if (current === decision) {
+        delete next[suggestionId];
+      } else {
+        next[suggestionId] = decision;
+      }
+      return {
+        ...prev,
+        suggestionDecisions: next,
+      };
+    });
+  };
+
   // Local Version History handlers
   const versionScopeKey = activeProjectId || 'current-session';
 
@@ -432,6 +660,29 @@ export default function App() {
       localDrafts,
     });
     setVersions(listVersions(versionScopeKey));
+    if (activeProjectId && persistenceReadyRef.current) {
+      const currentProject = getProjectById(activeProjectId);
+      if (currentProject) {
+        setPersistenceStatus({ state: 'syncing', message: 'Saving the version checkpoint to PostgreSQL…' });
+        syncRemoteProject(currentProject)
+          .then(() => createRemoteVersion(activeProjectId, {
+            id: created.id,
+            label: created.label,
+            snapshot: {
+              analysisSnapshot: created.analysisSnapshot,
+              projectType: created.projectType,
+              localDraftsSnapshot: created.localDraftsSnapshot,
+              requestText,
+              projectName: activeProjectName,
+            },
+          }))
+          .then(() => setPersistenceStatus({ state: 'synced', message: 'Version checkpoint synchronized to PostgreSQL.' }))
+          .catch((error) => setPersistenceStatus({
+            state: 'error',
+            message: error?.message || 'Version checkpoint sync failed. The local version is still available in this browser.',
+          }));
+      }
+    }
     return created;
   };
 
@@ -452,6 +703,146 @@ export default function App() {
     navigate(ROUTES.REQUIREMENTS);
   };
 
+  // Phase 2–4 Local Draft Handlers (isolated inside localDrafts)
+  const handleUpdateDecisionLedger = (reqId, patch) => {
+    setLocalDrafts((prev) => {
+      const existing = prev.decisionLedger?.[reqId] || {};
+      return {
+        ...prev,
+        decisionLedger: {
+          ...(prev.decisionLedger || {}),
+          [reqId]: {
+            ...existing,
+            ...patch,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+  };
+
+  const handleToggleAcknowledgeRisk = (riskId) => {
+    setLocalDrafts((prev) => ({
+      ...prev,
+      acknowledgedRisks: {
+        ...(prev.acknowledgedRisks || {}),
+        [riskId]: !prev.acknowledgedRisks?.[riskId],
+      },
+    }));
+  };
+
+  const handleAddAcceptanceCriterion = (reqId, criterion) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.acceptanceDrafts?.[reqId])
+        ? prev.acceptanceDrafts[reqId]
+        : [];
+      return {
+        ...prev,
+        acceptanceDrafts: {
+          ...(prev.acceptanceDrafts || {}),
+          [reqId]: [...list, criterion],
+        },
+      };
+    });
+  };
+
+  const handleUpdateAcceptanceCriterion = (reqId, acId, text) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.acceptanceDrafts?.[reqId])
+        ? prev.acceptanceDrafts[reqId]
+        : [];
+      return {
+        ...prev,
+        acceptanceDrafts: {
+          ...(prev.acceptanceDrafts || {}),
+          [reqId]: list.map((ac) => (ac.id === acId ? { ...ac, text } : ac)),
+        },
+      };
+    });
+  };
+
+  const handleRemoveAcceptanceCriterion = (reqId, acId) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.acceptanceDrafts?.[reqId])
+        ? prev.acceptanceDrafts[reqId]
+        : [];
+      return {
+        ...prev,
+        acceptanceDrafts: {
+          ...(prev.acceptanceDrafts || {}),
+          [reqId]: list.filter((ac) => ac.id !== acId),
+        },
+      };
+    });
+  };
+
+  const handleAddTestCase = (reqId, title) => {
+    const newCase = {
+      id: createStableId('tc'),
+      title,
+      status: 'DRAFT',
+    };
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.testCases?.[reqId]) ? prev.testCases[reqId] : [];
+      return {
+        ...prev,
+        testCases: {
+          ...(prev.testCases || {}),
+          [reqId]: [...list, newCase],
+        },
+      };
+    });
+  };
+
+  const handleToggleTestCaseStatus = (reqId, testId) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.testCases?.[reqId]) ? prev.testCases[reqId] : [];
+      return {
+        ...prev,
+        testCases: {
+          ...(prev.testCases || {}),
+          [reqId]: list.map((tc) =>
+            tc.id === testId
+              ? { ...tc, status: tc.status === 'READY' ? 'DRAFT' : 'READY' }
+              : tc
+          ),
+        },
+      };
+    });
+  };
+
+  const handleRemoveTestCase = (reqId, testId) => {
+    setLocalDrafts((prev) => {
+      const list = Array.isArray(prev.testCases?.[reqId]) ? prev.testCases[reqId] : [];
+      return {
+        ...prev,
+        testCases: {
+          ...(prev.testCases || {}),
+          [reqId]: list.filter((tc) => tc.id !== testId),
+        },
+      };
+    });
+  };
+
+  const handleTrySampleInAnalyzer = (sampleText) => {
+    setRequestText(sampleText);
+    setProjectType('Website');
+    setValidationError('');
+    setApiError('');
+    navigate(ROUTES.NEW_ANALYSIS);
+  };
+
+  const workflowProgress = useMemo(
+    () =>
+      computeWorkflowProgress({
+        analysis,
+        activeProjectId,
+        versionsCount: versions.length,
+        localDrafts,
+      }),
+    [analysis, activeProjectId, versions.length, localDrafts]
+  );
+
   const counts = useMemo(() => {
     const reqs = Array.isArray(analysis?.requirements) ? analysis.requirements : [];
     return {
@@ -467,7 +858,7 @@ export default function App() {
     : 0;
 
   const projectLabel = activeProjectName
-    ? `${activeProjectName} (Local)`
+    ? `${activeProjectName} (${persistenceStatus.state === 'synced' ? 'PostgreSQL' : 'Local'})`
     : analysis
       ? `Unsaved Session (${projectType})`
       : 'No active analysis';
@@ -479,6 +870,7 @@ export default function App() {
           <LandingPage
             hasAnalysis={Boolean(analysis)}
             onStartNewAnalysis={() => navigate(ROUTES.NEW_ANALYSIS)}
+            onTrySampleInAnalyzer={handleTrySampleInAnalyzer}
             onOpenOverview={() => navigate(ROUTES.OVERVIEW)}
           />
         );
@@ -491,6 +883,7 @@ export default function App() {
             activeProjectName={activeProjectName}
             projectType={projectType}
             counts={counts}
+            nextBestAction={workflowProgress.nextBestAction}
             onOpenProject={handleOpenProject}
             onNavigate={navigate}
           />
@@ -505,6 +898,7 @@ export default function App() {
             analysis={analysis}
             projectType={projectType}
             counts={counts}
+            persistenceStatus={persistenceStatus}
             onSaveProject={handleSaveProject}
             onOpenProject={handleOpenProject}
             onRenameProject={handleRenameProject}
@@ -523,6 +917,7 @@ export default function App() {
               projectType={projectType}
               onProjectTypeChange={setProjectType}
               onSubmit={handleAnalyze}
+              onCancel={handleCancelAnalyze}
               onClear={handleClearInput}
               isLoading={isLoading}
               validationError={validationError}
@@ -560,6 +955,8 @@ export default function App() {
                 <AnalysisResults
                   analysis={analysis}
                   onUpdateRequirement={handleUpdateRequirement}
+                  suggestionDecisions={localDrafts?.suggestionDecisions || {}}
+                  onSetSuggestionDecision={handleSetSuggestionDecision}
                   activeFilter={activeFilter}
                   onFilterChange={setActiveFilter}
                   onOpenEvidenceAudit={() => navigate(ROUTES.EVIDENCE)}
@@ -596,12 +993,19 @@ export default function App() {
         );
 
       case ROUTES.EVIDENCE:
-        return <EvidenceAuditPage analysis={analysis} onNavigate={navigate} />;
+        return (
+          <EvidenceAuditPage
+            analysis={analysis}
+            localDrafts={localDrafts}
+            onNavigate={navigate}
+          />
+        );
 
       case ROUTES.QUESTIONS:
         return (
           <ClientQuestionsPage
             analysis={analysis}
+            projectName={activeProjectName}
             localDrafts={localDrafts}
             onUpdateQuestion={handleUpdateQuestion}
             onUpdateQuestionNote={handleUpdateQuestionNote}
@@ -618,6 +1022,28 @@ export default function App() {
             onRemoveDraftDependency={handleRemoveDraftDependency}
             onUpdateDraftImpactNote={handleUpdateDraftImpactNote}
             onInspectRequirement={handleInspectRequirementFromDep}
+            onNavigate={navigate}
+          />
+        );
+
+      case ROUTES.DECISIONS:
+        return (
+          <DecisionLedgerPage
+            analysis={analysis}
+            localDrafts={localDrafts}
+            activeProjectName={activeProjectName}
+            versions={versions}
+            onUpdateDecisionLedger={handleUpdateDecisionLedger}
+            onNavigate={navigate}
+          />
+        );
+
+      case ROUTES.SCOPE_INTELLIGENCE:
+        return (
+          <ScopeIntelligencePage
+            analysis={analysis}
+            localDrafts={localDrafts}
+            onToggleAcknowledgeRisk={handleToggleAcknowledgeRisk}
             onNavigate={navigate}
           />
         );
@@ -663,12 +1089,30 @@ export default function App() {
           />
         );
 
+      case ROUTES.DEVELOPER_READINESS:
+        return (
+          <DeveloperReadinessPage
+            analysis={analysis}
+            projectName={activeProjectName}
+            projectType={projectType}
+            localDrafts={localDrafts}
+            onAddAcceptanceCriterion={handleAddAcceptanceCriterion}
+            onUpdateAcceptanceCriterion={handleUpdateAcceptanceCriterion}
+            onRemoveAcceptanceCriterion={handleRemoveAcceptanceCriterion}
+            onAddTestCase={handleAddTestCase}
+            onToggleTestCaseStatus={handleToggleTestCaseStatus}
+            onRemoveTestCase={handleRemoveTestCase}
+            onNavigate={navigate}
+          />
+        );
+
       case ROUTES.EXPORT:
         return (
           <ExportPage
             analysis={analysis}
             projectName={activeProjectName}
             projectType={projectType}
+            localDrafts={localDrafts}
             onNavigate={navigate}
           />
         );
@@ -687,6 +1131,7 @@ export default function App() {
           <LandingPage
             hasAnalysis={Boolean(analysis)}
             onStartNewAnalysis={() => navigate(ROUTES.NEW_ANALYSIS)}
+            onTrySampleInAnalyzer={handleTrySampleInAnalyzer}
             onOpenOverview={() => navigate(ROUTES.OVERVIEW)}
           />
         );
@@ -707,6 +1152,12 @@ export default function App() {
       projectLabel={projectLabel}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
+      completedStages={workflowProgress.completedStages}
+      canUndo={undoStack.length > 0}
+      onUndo={handleUndo}
+      lastSavedAt={lastSavedAt}
+      recoveredNotice={recoveredNotice}
+      onDismissRecovery={() => setRecoveredNotice('')}
     >
       {renderScreen()}
     </AppLayout>

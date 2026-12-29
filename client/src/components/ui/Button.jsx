@@ -27,10 +27,11 @@ export default function Button({
   children,
   ...props
 }) {
+  const hasDisplayOverride = /\b(hidden|block|flex|inline-flex|grid)\b/.test(className);
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`${hasDisplayOverride ? '' : 'inline-flex '}items-center justify-center font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary
       } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       {...props}

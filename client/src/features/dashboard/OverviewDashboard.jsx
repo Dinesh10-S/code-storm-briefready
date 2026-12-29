@@ -15,6 +15,7 @@ import Card from '../../components/ui/Card.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
+import NextBestActionPanel from './NextBestActionPanel.jsx';
 import { ROUTES } from '../../app/routes';
 
 export default function OverviewDashboard({
@@ -23,6 +24,7 @@ export default function OverviewDashboard({
   activeProjectName,
   projectType,
   counts,
+  nextBestAction,
   onOpenProject,
   onNavigate,
 }) {
@@ -40,6 +42,14 @@ export default function OverviewDashboard({
 
   return (
     <div className="space-y-6">
+      {/* Guided Next Best Action Panel */}
+      <NextBestActionPanel
+        nextBestAction={nextBestAction}
+        hasAnalysis={hasAnalysis}
+        onNavigate={onNavigate}
+        onOpenSample={() => onNavigate(ROUTES.LANDING)}
+      />
+
       {/* Scope Notice Banner */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>

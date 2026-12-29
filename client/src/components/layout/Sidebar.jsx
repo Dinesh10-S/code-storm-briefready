@@ -7,9 +7,12 @@ import {
   ShieldCheck,
   MessageSquareQuote,
   GitBranch,
+  Scale,
+  Radar,
   FileText,
   History,
   ClipboardCheck,
+  CheckSquare,
   Download,
   Settings,
   HelpCircle,
@@ -17,7 +20,8 @@ import {
   PanelLeftOpen,
   X,
 } from 'lucide-react';
-import { ROUTES, SIDEBAR_NAV_ITEMS } from '../../app/routes';
+import { ROUTES, SIDEBAR_NAV_GROUPS } from '../../app/routes';
+import { TeamEmblem } from '../branding/BrandAssets.jsx';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -27,9 +31,12 @@ const ICON_MAP = {
   ShieldCheck,
   MessageSquareQuote,
   GitBranch,
+  Scale,
+  Radar,
   FileText,
   History,
   ClipboardCheck,
+  CheckSquare,
   Download,
 };
 
@@ -48,7 +55,7 @@ export default function Sidebar({
     const isCollapsed = !isMobile && collapsed;
 
     return (
-      <div className="flex h-full flex-col bg-white border-r border-slate-200">
+      <div className="flex h-full flex-col border-r border-slate-200 bg-white">
         {/* Brand Header */}
         <div
           className={`flex items-center border-b border-slate-200 px-4 py-4 ${
@@ -61,26 +68,11 @@ export default function Sidebar({
               onNavigate(ROUTES.LANDING);
               if (isMobile) onCloseMobile();
             }}
-            className="flex items-center gap-2.5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg p-0.5"
+            className="flex items-center gap-2.5 rounded-lg p-0.5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500"
             title="BriefReady Home"
           >
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#7C3AED] text-white shadow-xs"
-              aria-hidden="true"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <path d="m9 15 2 2 4-4" />
-              </svg>
+            <div className="brand-emblem-shell motion-tilt flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+              <TeamEmblem className="h-full w-full object-contain" />
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
@@ -137,68 +129,75 @@ export default function Sidebar({
           </div>
         )}
 
-        {/* Primary Workspace Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Workspace navigation">
-          {!isCollapsed && (
-            <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Workspace
-            </p>
-          )}
-          {SIDEBAR_NAV_ITEMS.map((item) => {
-            const Icon = ICON_MAP[item.icon] || FileText;
-            const isActive = activeRoute === item.id;
+        {/* Grouped Workspace Navigation */}
+        <nav
+          className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+          aria-label="Workspace navigation"
+        >
+          {SIDEBAR_NAV_GROUPS.map((group) => (
+            <div key={group.id} className="space-y-1">
+              {!isCollapsed && (
+                <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {group.label}
+                </p>
+              )}
+              {group.items.map((item) => {
+                const Icon = ICON_MAP[item.icon] || FileText;
+                const isActive = activeRoute === item.id;
 
-            let badgeValue = null;
-            if (hasAnalysis) {
-              if (item.id === ROUTES.REQUIREMENTS) badgeValue = counts.total;
-              if (item.id === ROUTES.QUESTIONS && questionCount > 0) badgeValue = questionCount;
-            }
+                let badgeValue = null;
+                if (hasAnalysis) {
+                  if (item.id === ROUTES.REQUIREMENTS) badgeValue = counts.total;
+                  if (item.id === ROUTES.QUESTIONS && questionCount > 0) badgeValue = questionCount;
+                }
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onNavigate(item.id);
-                  if (isMobile) onCloseMobile();
-                }}
-                title={isCollapsed ? item.label : undefined}
-                aria-current={isActive ? 'page' : undefined}
-                className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  isActive
-                    ? 'bg-indigo-50 text-[#4F46E5] font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-[#111827]'
-                } ${isCollapsed ? 'justify-center px-2' : ''}`}
-              >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    isActive ? 'text-[#4F46E5]' : 'text-slate-400 group-hover:text-slate-700'
-                  }`}
-                  aria-hidden="true"
-                />
-                {!isCollapsed && (
-                  <>
-                    <span className="flex-1 truncate text-left">{item.label}</span>
-                    {badgeValue !== null && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                          isActive
-                            ? 'bg-indigo-100 text-[#4F46E5]'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {badgeValue}
-                      </span>
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigate(item.id);
+                      if (isMobile) onCloseMobile();
+                    }}
+                    title={isCollapsed ? item.label : undefined}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                      isActive
+                        ? 'bg-indigo-50 font-semibold text-[#4F46E5]'
+                        : 'text-slate-600 hover:bg-slate-100/80 hover:text-[#111827]'
+                    } ${isCollapsed ? 'justify-center px-2' : ''}`}
+                  >
+                    <Icon
+                      className={`motion-icon h-4 w-4 shrink-0 ${
+                        isActive ? 'text-[#4F46E5]' : 'text-slate-400 group-hover:text-slate-700'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 truncate text-left">{item.label}</span>
+                        {badgeValue !== null && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                              isActive
+                                ? 'bg-indigo-100 text-[#4F46E5]'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {badgeValue}
+                          </span>
+                        )}
+                      </>
                     )}
-                  </>
-                )}
-              </button>
-            );
-          })}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* Bottom Section: Settings, Help/About, Workspace Info */}
-        <div className="border-t border-slate-200 px-3 py-3 space-y-1">
+        <div className="space-y-1 border-t border-slate-200 px-3 py-3">
           <button
             type="button"
             onClick={() => {
@@ -209,7 +208,7 @@ export default function Sidebar({
             aria-current={activeRoute === ROUTES.SETTINGS ? 'page' : undefined}
             className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
               activeRoute === ROUTES.SETTINGS
-                ? 'bg-indigo-50 text-[#4F46E5] font-semibold'
+                ? 'bg-indigo-50 font-semibold text-[#4F46E5]'
                 : 'text-slate-600 hover:bg-slate-100/80 hover:text-[#111827]'
             } ${isCollapsed ? 'justify-center px-2' : ''}`}
           >
@@ -227,7 +226,7 @@ export default function Sidebar({
             aria-current={activeRoute === ROUTES.LANDING ? 'page' : undefined}
             className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
               activeRoute === ROUTES.LANDING
-                ? 'bg-indigo-50 text-[#4F46E5] font-semibold'
+                ? 'bg-indigo-50 font-semibold text-[#4F46E5]'
                 : 'text-slate-600 hover:bg-slate-100/80 hover:text-[#111827]'
             } ${isCollapsed ? 'justify-center px-2' : ''}`}
           >
@@ -268,7 +267,7 @@ export default function Sidebar({
     <>
       {/* Desktop Sticky Sidebar */}
       <aside
-        className={`hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:shrink-0 transition-all duration-200 ${
+        className={`hidden transition-all duration-200 lg:sticky lg:top-0 lg:block lg:h-screen lg:shrink-0 ${
           collapsed ? 'lg:w-[72px]' : 'lg:w-64'
         }`}
       >
@@ -277,7 +276,12 @@ export default function Sidebar({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={onCloseMobile}

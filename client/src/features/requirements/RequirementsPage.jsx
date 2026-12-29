@@ -60,6 +60,11 @@ export default function RequirementsPage({
     [requirements, searchQuery, statusFilter, sortBy]
   );
 
+  const selectedReqIndex = useMemo(() => {
+    if (!selectedId) return -1;
+    return filtered.findIndex((r) => r.id === selectedId);
+  }, [filtered, selectedId]);
+
   const selectedReq = useMemo(() => {
     if (!selectedId) return null;
     return requirements.find((r) => r.id === selectedId) || null;
@@ -348,14 +353,45 @@ export default function RequirementsPage({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(null)}
-                    aria-label="Close detail panel"
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-[#111827]"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    {filtered.length > 1 && selectedReqIndex >= 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prevIdx =
+                              (selectedReqIndex - 1 + filtered.length) % filtered.length;
+                            setSelectedId(filtered[prevIdx].id);
+                          }}
+                          aria-label="Previous requirement"
+                          title="Previous requirement"
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                        >
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextIdx = (selectedReqIndex + 1) % filtered.length;
+                            setSelectedId(filtered[nextIdx].id);
+                          }}
+                          aria-label="Next requirement"
+                          title="Next requirement"
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                        >
+                          Next
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      aria-label="Close detail panel"
+                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-[#111827]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Editable Title & Explanation */}
